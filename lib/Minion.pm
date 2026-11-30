@@ -21,7 +21,7 @@ has missing_after                  => 1800;
 has [qw(remove_after stuck_after)] => 172800;
 has tasks                          => sub { {} };
 
-our $VERSION = '12.01';
+our $VERSION = '13.0';
 
 sub add_task {
   my ($self, $name, $task) = @_;
@@ -1398,38 +1398,44 @@ Licensed under the CC-SA License, Version 4.0 L<http://creativecommons.org/licen
 
 =head2 Bootstrap
 
-  Copyright (C) 2011-2021 The Bootstrap Authors.
+  Copyright (C) 2011-2026 The Bootstrap Authors.
 
 Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
 
-=head2 jQuery
+=head2 Popper
 
-  Copyright (C) jQuery Foundation.
-
-Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
-
-=head2 D3.js
-
-  Copyright (C) 2010-2016, Michael Bostock.
-
-Licensed under the 3-Clause BSD License, L<https://opensource.org/licenses/BSD-3-Clause>.
-
-=head2 epoch.js
-
-  Copyright (C) 2014 Fastly, Inc.
+  Copyright (C) 2019 Federico Zivolo.
 
 Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
 
 =head2 Font Awesome
 
-  Copyright (C) Dave Gandy.
+  Copyright (C) Fonticons, Inc.
 
-Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>, and the SIL OFL 1.1,
-L<http://scripts.sil.org/OFL>.
+Licensed under the CC BY 4.0 License, L<https://creativecommons.org/licenses/by/4.0/>, the SIL OFL 1.1,
+L<http://scripts.sil.org/OFL>, and the MIT License, L<http://creativecommons.org/licenses/MIT>.
 
-=head2 moment.js
+=head2 Vue.js
 
-  Copyright (C) JS Foundation and other contributors.
+  Copyright (C) 2018-present, Yuxi (Evan) You.
+
+Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
+
+=head2 Vue Router
+
+  Copyright (C) 2019-present, Eduardo San Martin Morote.
+
+Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
+
+=head2 Day.js
+
+  Copyright (C) 2018-present, iamkun.
+
+Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
+
+=head2 js-yaml
+
+  Copyright (C) 2011-2015, Vitaly Puzrin.
 
 Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
 

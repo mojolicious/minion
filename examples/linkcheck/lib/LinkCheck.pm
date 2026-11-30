@@ -20,7 +20,7 @@ sub startup ($self) {
   $r->get('/' => sub { shift->redirect_to('index') });
   $r->get('/links')->to('links#index')->name('index');
   $r->post('/links')->to('links#check')->name('check');
-  $r->get('/links/:id')->to('links#result')->name('result');
+  $r->get('/links/<id:num>')->to('links#result')->name('result');
 }
 
 1;

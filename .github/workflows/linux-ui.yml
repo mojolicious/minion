@@ -1,0 +1,41 @@
+name: linux-ui
+on:
+  push:
+    branches:
+      - '*'
+    tags-ignore:
+      - '*'
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: npm ci
+        run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - name: Install Perl dependencies
+        run: |
+          cpanm -n --installdeps .
+          cpanm -n Mojo::Pg
+      - name: Run UI tests
+        env:
+          TEST_ONLINE: postgresql://postgres:postgres@localhost:5432/postgres
+        run: npm run test:ui

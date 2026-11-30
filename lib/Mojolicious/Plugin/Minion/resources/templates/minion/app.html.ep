@@ -1,0 +1,22 @@
+% my $config = {
+%   backend      => (split '::', ref minion->backend)[-1],
+%   base         => url_for($minion_dashboard->render(stash))->to_string,
+%   csrfToken    => csrf_token,
+%   missingAfter => minion->missing_after,
+%   returnTo     => url_for($return_to)->to_string,
+%   tasks        => [sort keys %{minion->tasks}],
+%   version      => $Minion::VERSION
+% };
+% my $theme = ($c->cookie('minion_theme') // '') eq 'dark' ? 'dark' : 'light';
+<!doctype html>
+<html lang="en" data-bs-theme="<%= $theme %>">
+  <head>
+    <title>Minion</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    %= stylesheet url_for('/minion/app/minion.css')->query(v => $Minion::VERSION)
+    %= javascript url_for('/minion/app/minion.js')->query(v => $Minion::VERSION), type => 'module'
+  </head>
+  <body>
+    <div id="minion" data-config="<%= Mojo::JSON::to_json $config %>"></div>
+  </body>
+</html>

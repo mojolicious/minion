@@ -39,6 +39,9 @@ $t->get_ok('/links/1')
 $t->app->minion->perform_jobs;
 $t->get_ok('/links/1')->status_is(200)->text_is('title' => 'Result')->element_exists_not('p')->element_exists('table');
 
+# Not a job id
+$t->get_ok('/links/minion')->status_is(404);
+
 # Clean up once we are done
 $pg->db->query('DROP SCHEMA linkcheck_test CASCADE');
 

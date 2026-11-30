@@ -1,7 +1,9 @@
 .*
 *~
+!.github
 !.gitignore
 !.perltidyrc
+!.prettierrc.json
 !.travis.yml
 /blib
 /pm_to_blib
@@ -12,4 +14,3 @@
 /META.*
 /MYMETA.*
 node_modules
-package-lock.json

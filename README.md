@@ -47,6 +47,21 @@ app->start;
 
   We recommend the use of a [Perlbrew](http://perlbrew.pl) environment.
 
+## Development
+
+  The admin ui is a [Vue.js](https://vuejs.org) app in `assets`, which gets built with [Vite](https://vite.dev). Built
+  files are committed to the repository, so installing Minion never requires Node.js. After making changes to the admin
+  ui, just rebuild the assets and commit them together with your changes.
+
+    $ npm ci
+    $ npm run build
+
+  Use `npm run watch` to rebuild automatically and `npm run lint` to check your code style. The admin ui also has its
+  own browser tests, which require a PostgreSQL database and [Playwright](https://playwright.dev).
+
+    $ npx playwright install chromium
+    $ TEST_ONLINE=postgresql://postgres@/test prove -l t t/*.t.js
+
 ## Want to know more?
 
   Take a look at our excellent [documentation](https://mojolicious.org/perldoc/Minion/Guide)!

@@ -1,0 +1,308 @@
+:root {
+  --minion-fg: #1f2328;
+  --minion-fg-emphasis: #24292f;
+  --minion-fg-muted: #57606a;
+  --minion-fg-disabled: #8c959f;
+  --minion-canvas: #ffffff;
+  --minion-canvas-subtle: #f6f8fa;
+  --minion-canvas-tint: #eef2f5;
+  --minion-neutral-bg: #eaeef2;
+  --minion-border: #d0d7de;
+  --minion-border-muted: #d8dee4;
+  --minion-border-strong: #afb8c1;
+  --minion-accent: #0969da;
+  --minion-accent-strong: #0550ae;
+  --minion-accent-emphasis: #0969da;
+  --minion-accent-bg: #ddf4ff;
+  --minion-accent-border: #b6e3ff;
+  --minion-accent-vivid: #54aeff;
+  --minion-danger: #cf222e;
+  --minion-danger-bg: #ffebe9;
+  --minion-danger-border: #ffcecb;
+  --minion-success: #1a7f37;
+  --minion-success-bg: #e6ffec;
+  --minion-success-border: #4ac26b66;
+  --minion-attention: #9a6700;
+  --minion-attention-bg: #fff8c5;
+  --minion-attention-border: #d4a72c66;
+  --minion-inverse-bg: #24292f;
+  --minion-inverse-fg: #ffffff;
+  --minion-on-accent: #ffffff;
+  --minion-chart-1: #1a7f37;
+  --minion-chart-2: #0969da;
+  --minion-chart-5: #cf222e;
+  --minion-chart-7: #bf8700;
+  --minion-chart-track: #afb8c1;
+  --minion-ink: #17202a;
+  --minion-navbar-bg: #f8f9fa;
+  --minion-footer-bg: #f2ece9;
+  --minion-footer-fg: #666;
+  --minion-footer-link-hover: #000;
+  --minion-footer-shadow: #ddd;
+
+  --minion-accent-rgb: 9, 105, 218;
+  --minion-shadow-rgb: 27, 31, 36;
+  --minion-neutral-rgb: 140, 149, 159;
+  --minion-neutral-alt-rgb: 110, 119, 129;
+}
+[data-bs-theme='dark'] {
+  --minion-fg: #e6edf3;
+  --minion-fg-emphasis: #f0f6fc;
+  --minion-fg-muted: #9198a1;
+  --minion-fg-disabled: #6e7681;
+  --minion-canvas: #0d1117;
+  --minion-canvas-subtle: #151b23;
+  --minion-canvas-tint: #21262d;
+  --minion-neutral-bg: #262c36;
+  --minion-border: #3d444d;
+  --minion-border-muted: #30363d;
+  --minion-border-strong: #4a5158;
+  --minion-accent: #58a6ff;
+  --minion-accent-strong: #79c0ff;
+  --minion-accent-emphasis: #1f6feb;
+  --minion-accent-bg: rgba(88, 166, 255, 0.15);
+  --minion-accent-border: rgba(88, 166, 255, 0.4);
+  --minion-accent-vivid: #388bfd;
+  --minion-danger: #f85149;
+  --minion-danger-bg: rgba(248, 81, 73, 0.15);
+  --minion-danger-border: rgba(248, 81, 73, 0.4);
+  --minion-success: #3fb950;
+  --minion-success-bg: rgba(46, 160, 67, 0.15);
+  --minion-success-border: rgba(46, 160, 67, 0.4);
+  --minion-attention: #d29922;
+  --minion-attention-bg: rgba(187, 128, 9, 0.15);
+  --minion-attention-border: rgba(187, 128, 9, 0.4);
+  --minion-inverse-bg: #30363d;
+  --minion-inverse-fg: #e6edf3;
+  --minion-on-accent: #ffffff;
+  --minion-chart-1: #2ea043;
+  --minion-chart-2: #388bfd;
+  --minion-chart-5: #da3633;
+  --minion-chart-7: #bb8009;
+  --minion-chart-track: #4a5158;
+  --minion-ink: #f0f6fc;
+  --minion-navbar-bg: #010409;
+  --minion-footer-bg: #0d1117;
+  --minion-footer-fg: #9198a1;
+  --minion-footer-link-hover: #e6edf3;
+
+  --minion-accent-rgb: 88, 166, 255;
+  --minion-shadow-rgb: 1, 4, 9;
+  --minion-neutral-rgb: 1, 4, 9;
+  --minion-neutral-alt-rgb: 110, 118, 129;
+}
+
+/* Bootstrap follows the same palette in dark mode */
+html[data-bs-theme='dark'] {
+  --bs-body-bg: var(--minion-canvas);
+  --bs-body-bg-rgb: 13, 17, 23;
+  --bs-body-color: var(--minion-fg);
+  --bs-body-color-rgb: 230, 237, 243;
+  --bs-emphasis-color: #f0f6fc;
+  --bs-emphasis-color-rgb: 240, 246, 252;
+  --bs-secondary-bg: var(--minion-canvas-tint);
+  --bs-tertiary-bg: var(--minion-canvas-subtle);
+  --bs-border-color: var(--minion-border);
+  --bs-link-color: var(--minion-accent);
+  --bs-link-color-rgb: var(--minion-accent-rgb);
+  --bs-link-hover-color: var(--minion-accent-strong);
+  --bs-link-hover-color-rgb: 121, 192, 255;
+  --bs-primary-text-emphasis: var(--minion-accent);
+  --bs-success-text-emphasis: var(--minion-success);
+  --bs-danger-text-emphasis: var(--minion-danger);
+  --bs-warning-text-emphasis: var(--minion-attention);
+  --bs-info-text-emphasis: var(--minion-accent-strong);
+  --bs-primary-bg-subtle: var(--minion-accent-bg);
+  --bs-success-bg-subtle: var(--minion-success-bg);
+  --bs-danger-bg-subtle: var(--minion-danger-bg);
+  --bs-warning-bg-subtle: var(--minion-attention-bg);
+  --bs-info-bg-subtle: var(--minion-accent-bg);
+  --bs-primary-border-subtle: var(--minion-accent-border);
+  --bs-success-border-subtle: var(--minion-success-border);
+  --bs-danger-border-subtle: var(--minion-danger-border);
+  --bs-warning-border-subtle: var(--minion-attention-border);
+  --bs-info-border-subtle: var(--minion-accent-border);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--minion-fg-emphasis);
+  --bs-btn-bg: var(--minion-canvas-subtle);
+  --bs-btn-border-color: var(--minion-border);
+  --bs-btn-hover-color: var(--minion-fg-emphasis);
+  --bs-btn-hover-bg: var(--minion-canvas-tint);
+  --bs-btn-hover-border-color: var(--minion-border-strong);
+  --bs-btn-active-color: var(--minion-fg-emphasis);
+  --bs-btn-active-bg: var(--minion-canvas-tint);
+  --bs-btn-active-border-color: var(--minion-border-strong);
+  --bs-btn-disabled-color: var(--minion-fg-disabled);
+  --bs-btn-disabled-bg: var(--minion-canvas-subtle);
+  --bs-btn-disabled-border-color: var(--minion-border);
+  --bs-btn-focus-shadow-rgb: var(--minion-neutral-alt-rgb);
+}
+[data-bs-theme='dark'] .btn-outline-secondary {
+  --bs-btn-color: var(--minion-fg);
+  --bs-btn-bg: var(--minion-canvas-tint);
+  --bs-btn-hover-color: var(--minion-fg);
+  --bs-btn-hover-bg: var(--minion-border-muted);
+  --bs-btn-hover-border-color: var(--minion-fg-disabled);
+  --bs-btn-active-color: var(--minion-fg);
+  --bs-btn-active-bg: var(--minion-border-muted);
+  --bs-btn-active-border-color: var(--minion-fg-disabled);
+  --bs-btn-disabled-bg: var(--minion-canvas-tint);
+}
+
+/* Filled badges turn into tinted chips in dark mode */
+[data-bs-theme='dark'] .badge.text-bg-primary {
+  background-color: var(--minion-accent-bg) !important;
+  border: 1px solid var(--minion-accent-border);
+  color: var(--minion-accent) !important;
+}
+[data-bs-theme='dark'] .badge.text-bg-success {
+  background-color: var(--minion-success-bg) !important;
+  border: 1px solid var(--minion-success-border);
+  color: var(--minion-success) !important;
+}
+[data-bs-theme='dark'] .badge.text-bg-danger {
+  background-color: var(--minion-danger-bg) !important;
+  border: 1px solid var(--minion-danger-border);
+  color: var(--minion-danger) !important;
+}
+[data-bs-theme='dark'] .badge.text-bg-secondary {
+  background-color: var(--minion-neutral-bg) !important;
+  border: 1px solid rgba(var(--minion-neutral-alt-rgb), 0.4);
+  color: var(--minion-fg-muted) !important;
+}
+
+#minion {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* Navbar (darker than the page in dark mode, so it frames the content) */
+.minion-navbar {
+  background-color: var(--minion-navbar-bg);
+}
+.minion-brand {
+  margin-right: 1.25rem;
+}
+.minion-navbar .nav-link .badge {
+  font-size: 0.72rem;
+  margin-left: 0.15rem;
+  vertical-align: text-bottom;
+}
+
+/* Two position switch, the dimmed glyph on the far side shows where it goes */
+.minion-theme-toggle {
+  align-items: center;
+  background: var(--minion-canvas-subtle);
+  border: 1px solid var(--minion-border);
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  height: 22px;
+  justify-content: space-between;
+  padding: 0 4px;
+  position: relative;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+  width: 44px;
+}
+.minion-theme-toggle > i {
+  color: var(--minion-fg-disabled);
+  font-size: 10px;
+}
+.minion-theme-toggle-knob {
+  align-items: center;
+  background: var(--minion-canvas);
+  border: 1px solid var(--minion-border);
+  border-radius: 50%;
+  color: var(--minion-fg-muted);
+  display: flex;
+  font-size: 10px;
+  height: 18px;
+  justify-content: center;
+  left: 1px;
+  position: absolute;
+  top: 1px;
+  transition:
+    transform 0.18s ease,
+    color 0.15s;
+  width: 18px;
+}
+.minion-theme-toggle.is-dark .minion-theme-toggle-knob {
+  transform: translateX(22px);
+}
+.minion-theme-toggle:hover,
+.minion-theme-toggle:hover .minion-theme-toggle-knob {
+  border-color: var(--minion-accent);
+  color: var(--minion-accent);
+}
+.minion-theme-toggle:focus-visible {
+  border-color: var(--minion-accent);
+  box-shadow: 0 0 0 3px rgba(var(--minion-accent-rgb), 0.3);
+  outline: none;
+}
+
+/* State chips */
+.minion-state {
+  border: 1px solid;
+  border-radius: 999px;
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 0.05rem 0.55rem;
+  white-space: nowrap;
+}
+.minion-state-active {
+  background: var(--minion-accent-bg);
+  border-color: var(--minion-accent-border);
+  color: var(--minion-accent);
+}
+.minion-state-failed {
+  background: var(--minion-danger-bg);
+  border-color: var(--minion-danger-border);
+  color: var(--minion-danger);
+}
+.minion-state-finished {
+  background: var(--minion-success-bg);
+  border-color: var(--minion-success-border);
+  color: var(--minion-success);
+}
+.minion-state-inactive {
+  background: var(--minion-neutral-bg);
+  border-color: rgba(var(--minion-neutral-alt-rgb), 0.4);
+  color: var(--minion-fg-muted);
+}
+.minion-state-paused {
+  background: var(--minion-attention-bg);
+  border-color: var(--minion-attention-border);
+  color: var(--minion-attention);
+}
+
+/* Footer (the pinstripe texture only exists in light) */
+.minion-footer {
+  background: url(../images/pinstripe-light.png);
+  background-color: var(--minion-footer-bg);
+  box-shadow: inset 0 10px 10px -5px var(--minion-footer-shadow);
+  color: var(--minion-footer-fg);
+  font-size: 14px;
+}
+.minion-footer a {
+  color: var(--minion-footer-fg);
+}
+.minion-footer a:hover {
+  color: var(--minion-footer-link-hover);
+  text-decoration: none;
+}
+.minion-social a {
+  font-size: 1.5em;
+  padding: 0.2em;
+}
+[data-bs-theme='dark'] .minion-footer {
+  background-image: none;
+  border-top: 1px solid var(--minion-border);
+  box-shadow: none;
+}

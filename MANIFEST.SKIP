@@ -1,4 +1,4 @@
-^\.(?!perltidyrc)
+^\.(?!perltidyrc|prettierrc)
 .*\.old$
 \.tar\.gz$
 ^Makefile$
@@ -7,4 +7,3 @@
 ^pm_to_blib
 \B\.DS_Store
 ^node_modules
-^package-lock\.

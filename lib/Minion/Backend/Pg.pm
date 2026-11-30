@@ -106,22 +106,26 @@ sub history {
 sub list_jobs {
   my ($self, $offset, $limit, $options) = @_;
 
-  my $jobs = $self->pg->db->query(
+  # Counting in a separate query, a window function over the whole table would have to materialize every matching row
+  # with all its columns before the limit applies
+  my $where = q{(id < $1 OR $1 IS NULL) AND (id = ANY ($2) OR $2 IS NULL) AND (notes \? ANY ($3) OR $3 IS NULL)
+    AND (queue = ANY ($4) OR $4 IS null) AND (state = ANY ($5) OR $5 IS NULL) AND (task = ANY ($6) OR $6 IS NULL)
+    AND (state != 'inactive' OR expires IS null OR expires > NOW())};
+  my @values = @$options{qw(before ids notes queues states tasks)};
+
+  my $db   = $self->pg->db;
+  my $jobs = $db->query(
     q{SELECT id, args, attempts,
         ARRAY(SELECT id FROM minion_jobs WHERE parents @> ARRAY[j.id]) AS children,
         EXTRACT(epoch FROM created) AS created, EXTRACT(EPOCH FROM delayed) AS delayed,
         EXTRACT(EPOCH FROM expires) AS expires, EXTRACT(EPOCH FROM finished) AS finished, lax, notes, parents, priority,
         queue, result, EXTRACT(EPOCH FROM retried) AS retried, retries, EXTRACT(EPOCH FROM started) AS started, state,
-        task, EXTRACT(EPOCH FROM now()) AS time, COUNT(*) OVER() AS total, worker
-      FROM minion_jobs AS j
-      WHERE (id < $1 OR $1 IS NULL) AND (id = ANY ($2) OR $2 IS NULL) AND (notes \? ANY ($3) OR $3 IS NULL)
-        AND (queue = ANY ($4) OR $4 IS null) AND (state = ANY ($5) OR $5 IS NULL) AND (task = ANY ($6) OR $6 IS NULL)
-        AND (state != 'inactive' OR expires IS null OR expires > NOW())
-      ORDER BY id DESC
-      LIMIT $7 OFFSET $8}, @$options{qw(before ids notes queues states tasks)}, $limit, $offset
+        task, EXTRACT(EPOCH FROM now()) AS time, worker
+      FROM minion_jobs AS j WHERE } . $where . q{ ORDER BY id DESC LIMIT $7 OFFSET $8}, @values, $limit, $offset
   )->expand->hashes->to_array;
+  my $total = $db->query("SELECT COUNT(*) FROM minion_jobs AS j WHERE $where", @values)->array->[0];
 
-  return _total('jobs', $jobs);
+  return {jobs => $jobs, total => $total};
 }
 
 sub list_locks {
@@ -153,14 +157,15 @@ sub list_schedules {
 sub list_workers {
   my ($self, $offset, $limit, $options) = @_;
 
+  # Active jobs are collected in one pass, a subquery per worker would scan all active jobs again for every worker
   my $workers = $self->pg->db->query(
-    "SELECT id, EXTRACT(EPOCH FROM notified) AS notified, ARRAY(
-        SELECT id FROM minion_jobs WHERE state = 'active' AND worker = minion_workers.id
-      ) AS jobs, host, pid, status, EXTRACT(EPOCH FROM started) AS started,
-      COUNT(*) OVER() AS total
-     FROM minion_workers
-     WHERE (id < \$1 OR \$1 IS NULL)  AND (id = ANY (\$2) OR \$2 IS NULL)
-     ORDER BY id DESC LIMIT \$3 OFFSET \$4", @$options{qw(before ids)}, $limit, $offset
+    "SELECT w.id, EXTRACT(EPOCH FROM w.notified) AS notified, COALESCE(j.jobs, '{}') AS jobs, w.host, w.pid, w.status,
+       EXTRACT(EPOCH FROM w.started) AS started, COUNT(*) OVER() AS total
+     FROM minion_workers w LEFT JOIN (
+       SELECT worker, ARRAY_AGG(id ORDER BY id) AS jobs FROM minion_jobs WHERE state = 'active' GROUP BY worker
+     ) j ON j.worker = w.id
+     WHERE (w.id < \$1 OR \$1 IS NULL) AND (w.id = ANY (\$2) OR \$2 IS NULL)
+     ORDER BY w.id DESC LIMIT \$3 OFFSET \$4", @$options{qw(before ids)}, $limit, $offset
   )->expand->hashes->to_array;
   return _total('workers', $workers);
 }
