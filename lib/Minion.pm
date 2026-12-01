@@ -36,6 +36,12 @@ sub add_task {
   return $self;
 }
 
+sub backoff_for {
+  my ($self, $task, $retries) = @_;
+  my $cb = $self->task_options($task)->{backoff} // $self->backoff;
+  return $cb->($retries);
+}
+
 sub broadcast { shift->backend->broadcast(@_) }
 
 sub class_for_task {
@@ -55,8 +61,9 @@ sub dispatch_schedules {
 }
 
 sub enqueue {
-  my $self = shift;
-  my $id   = $self->backend->enqueue(@_);
+  my ($self, $task, $args, $options) = @_;
+  my $defaults = $self->_task_defaults($task);
+  my $id       = $self->backend->enqueue($task, $args // [], {%$defaults, %{$options // {}}});
   $self->emit(enqueue => $id);
   return $id;
 }
@@ -137,11 +144,22 @@ sub result_p {
 }
 
 sub resume_schedule { shift->backend->resume_schedule(@_) }
-sub schedule        { shift->backend->schedule(@_) }
+
+sub schedule {
+  my ($self, $name, $cron, $task, $args, $options) = @_;
+  return $self->backend->schedule($name, $cron, $task, $args // [],
+    {%{$self->_task_defaults($task)}, %{$options // {}}});
+}
 
 sub stats      { shift->backend->stats }
 sub unlock     { shift->backend->unlock(@_) }
 sub unschedule { shift->backend->unschedule(@_) }
+
+sub task_options {
+  my ($self, $task) = @_;
+  my $class = $self->class_for_task($task);
+  return $class->can('task_options') ? $class->task_options : {};
+}
 
 sub worker {
   my $self = shift;
@@ -180,6 +198,12 @@ sub _iterator {
 }
 
 sub _info { shift->backend->list_jobs(0, 1, {ids => [shift]})->{jobs}[0] }
+
+sub _task_defaults {
+  my ($self, $task) = @_;
+  my $options = $self->task_options($task);
+  return {map { exists $options->{$_} ? ($_ => $options->{$_}) : () } qw(attempts expire priority queue)};
+}
 
 sub _perform_jobs {
   my ($foreground, $minion, $options) = @_;
@@ -291,6 +315,45 @@ argument is the schedule name. The L</"enqueue"> event is also emitted for each 
     say qq{Schedule "$name" enqueued job $id.};
   });
 
+=head2 job_failed
+
+  $minion->on(job_failed => sub ($minion, $job, $err, $will_retry) {
+    ...
+  });
+
+Emitted for every L<Minion::Job> that has transitioned to the C<failed> state, in the worker process managing the job
+or the process performing it. C<$will_retry> is true if the job was automatically moved back to the C<inactive> state
+for another attempt.
+
+  $minion->on(job_failed => sub ($minion, $job, $err, $will_retry) {
+    say 'Job ', $job->id, " failed: $err" unless $will_retry;
+  });
+
+=head2 job_finish
+
+  $minion->on(job_finish => sub ($minion, $job) {
+    ...
+  });
+
+Emitted in the process performing a job after its task was successful.
+
+=head2 job_finished
+
+  $minion->on(job_finished => sub ($minion, $job, $result) {
+    ...
+  });
+
+Emitted after a job has transitioned to the C<finished> state, in the worker process managing the job or the process
+performing it.
+
+=head2 job_start
+
+  $minion->on(job_start => sub ($minion, $job) {
+    ...
+  });
+
+Emitted in the process performing a job, right before its task is run.
+
 =head2 worker
 
   $minion->on(worker => sub ($minion, $worker) {
@@ -327,7 +390,8 @@ Backend, usually a L<Minion::Backend::Pg> object.
   $minion = $minion->backoff(sub {...});
 
 A callback used to calculate the delay for automatically retried jobs, defaults to C<(retries ** 4) + 15> (15, 16, 31,
-96, 271, 640...), which means that roughly C<25> attempts can be made in C<21> days.
+96, 271, 640...), which means that roughly C<25> attempts can be made in C<21> days. Task classes can override it per task with the C<backoff> task option, see
+L<Minion::Job/"TASK OPTIONS">.
 
   $minion->backoff(sub ($retries) {
     return ($retries ** 4) + 15 + int(rand 30);
@@ -384,6 +448,14 @@ is B<EXPERIMENTAL> and might change without warning!
   my $id = $minion->enqueue(add => [1, 1]);
   my $result = $minion->job($id)->info->{result};
 
+=head2 backoff_for
+
+  my $delay = $minion->backoff_for('foo', 3);
+
+Calculate the delay in seconds for the next automatic retry of a job with this task and number of retries. Uses the
+C<backoff> callback from the L<Minion::Job/"TASK OPTIONS"> of the task class if there is one, and L</"backoff">
+otherwise.
+
 =head2 broadcast
 
   my $bool = $minion->broadcast('some_command');
@@ -432,6 +504,9 @@ advisory lock so a single tick never enqueues a schedule twice. Workers tick thi
 Enqueue a new job with C<inactive> state. Arguments get serialized by the L</"backend"> (often with L<Mojo::JSON>), so
 you shouldn't send objects and be careful with binary data, nested data structures with hash and array references are
 fine though.
+
+Defaults for C<attempts>, C<expire>, C<priority> and C<queue> are taken from the L<Minion::Job/"TASK OPTIONS"> of the
+task class, and options passed explicitly always take precedence.
 
 These options are currently available:
 
@@ -1087,6 +1162,9 @@ firing time; changing the expression recomputes it.
   # Weekdays at 9 with retries
   $minion->schedule(weekday_report => '0 9 * * 1-5' => 'report' => [] => {attempts => 3});
 
+Defaults for C<attempts>, C<expire>, C<priority> and C<queue> are taken from the L<Minion::Job/"TASK OPTIONS"> of the
+task class, and options passed explicitly always take precedence.
+
 These options are currently available:
 
 =over 2
@@ -1222,6 +1300,13 @@ Uptime in seconds.
 Number of registered workers.
 
 =back
+
+=head2 task_options
+
+  my $options = $minion->task_options('foo');
+
+Return the L<Minion::Job/"TASK OPTIONS"> hash reference for a task, or an empty hash reference for closure tasks and
+task classes without a C<task_options> method.
 
 =head2 unlock
 

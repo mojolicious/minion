@@ -6,9 +6,10 @@ use Carp qw(croak);
 has minion => undef, weak => 1;
 
 sub auto_retry_job {
-  my ($self, $id, $retries, $attempts) = @_;
+  my ($self, $id, $retries, $attempts, $task) = @_;
   return 1 if $attempts <= 1;
-  my $delay = $self->minion->backoff->($retries);
+  my $minion = $self->minion;
+  my $delay  = defined $task ? $minion->backoff_for($task, $retries) : $minion->backoff->($retries);
   return $self->retry_job($id, $retries, {attempts => $attempts > 1 ? $attempts - 1 : 1, delay => $delay});
 }
 
@@ -101,9 +102,11 @@ L<Minion::Backend> inherits all methods from L<Mojo::Base> and implements the fo
 =head2 auto_retry_job
 
   my $bool = $backend->auto_retry_job($job_id, $retries, $attempts);
+  my $bool = $backend->auto_retry_job($job_id, $retries, $attempts, $task);
 
-Automatically L</"retry"> job with L<Minion/"backoff"> if there are attempts left, used to implement backends like
-L<Minion::Backend::Pg>.
+Automatically L</"retry_job"> job with L<Minion/"backoff"> if there are attempts left, used to implement backends like
+L<Minion::Backend::Pg>. If a task name is given, the delay is calculated with L<Minion/"backoff_for"> instead, so the
+C<backoff> task option is respected.
 
 =head2 broadcast
 
@@ -287,7 +290,7 @@ Queue to put job in, defaults to C<default>.
     $job_id, $retries, {whatever => 'Something went wrong!'});
 
 Transition from C<active> to C<failed> state with or without a result, and if there are attempts remaining, transition
-back to C<inactive> with a delay based on L<Minion/"backoff">. Meant to be overloaded in a subclass.
+back to C<inactive> with a delay based on L<Minion/"backoff"> or the C<backoff> task option. Meant to be overloaded in a subclass.
 
 =head2 finish_job
 
