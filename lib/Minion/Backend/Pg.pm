@@ -392,10 +392,10 @@ sub _update {
   return undef unless my $row = $self->pg->db->query(
     "UPDATE minion_jobs SET finished = NOW(), result = ?, state = ?
      WHERE id = ? AND retries = ? AND state = 'active'
-     RETURNING attempts", {json => $result}, $fail ? 'failed' : 'finished', $id, $retries
+     RETURNING attempts, task", {json => $result}, $fail ? 'failed' : 'finished', $id, $retries
   )->array;
 
-  return $fail ? $self->auto_retry_job($id, $retries, $row->[0]) : 1;
+  return $fail ? $self->auto_retry_job($id, $retries, $row->[0], $row->[1]) : 1;
 }
 
 1;
@@ -593,7 +593,7 @@ Queue to put job in, defaults to C<default>.
     $job_id, $retries, {whatever => 'Something went wrong!'});
 
 Transition from C<active> to C<failed> state with or without a result, and if there are attempts remaining, transition
-back to C<inactive> with a delay based on L<Minion/"backoff">.
+back to C<inactive> with a delay based on L<Minion/"backoff"> or the C<backoff> task option.
 
 =head2 finish_job
 
