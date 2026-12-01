@@ -8,15 +8,32 @@ use POSIX qw(WNOHANG);
 
 has [qw(args id minion retries task)];
 
+sub new {
+  my $self = shift->SUPER::new(@_);
+  $self->_install_hooks;
+  return $self;
+}
+
 sub app { shift->minion->app }
 
 sub execute {
   my $self = shift;
-  return eval {
-    my $task = $self->minion->tasks->{$self->emit('start')->task};
+
+  my $ok = eval {
+    my $task    = $self->minion->tasks->{$self->emit('start')->task};
+    my $timeout = $self->minion->task_options($self->task)->{timeout};
+
+    local $SIG{ALRM} = sub { die "Job timed out after ${timeout}s\n" };
+    alarm($timeout // 0);
     ref $task ? $self->$task(@{$self->args}) : $self->run(@{$self->args});
+    alarm 0;
+
     !!$self->emit('finish');
-  } ? undef : $@;
+  };
+  my $err = $@;
+  alarm 0;
+
+  return $ok ? undef : $err;
 }
 
 sub fail {
@@ -94,6 +111,36 @@ sub start {
 
 sub stop { shift->kill('KILL') }
 
+sub _hook {
+  my ($self, $event, $method, @args) = @_;
+
+  my $ok = eval {
+    $self->$method($self, @args) if $self->can($method);
+    if (my $minion = $self->minion) { $minion->emit("job_$event" => $self, @args) }
+    1;
+  };
+  return if $ok;
+
+  my $err = $@;
+  eval { $self->app->log->error(qq{Job hook "$method" failed: $err}) };
+}
+
+sub _install_hooks {
+  my $self = shift;
+
+  $self->on(start    => sub { $_[0]->_hook(start    => 'on_start') });
+  $self->on(finish   => sub { $_[0]->_hook(finish   => 'on_finish') });
+  $self->on(finished => sub { $_[0]->_hook(finished => 'on_finished', $_[1]) });
+  $self->on(
+    failed => sub {
+      my ($job, $err) = @_;
+      my $state      = ($job->info // {})->{state} // '';
+      my $will_retry = $state eq 'inactive' ? 1 : 0;
+      $job->_hook(failed => 'on_failed', $err, $will_retry);
+    }
+  );
+}
+
 sub _reap {
   my ($self, $term, $exit, $sig) = @_;
   $self->emit(reap => $self->{pid});
@@ -113,14 +160,99 @@ Minion::Job - Minion job
   package MyApp::Task::Foo;
   use Mojo::Base 'Minion::Job', -signatures;
 
+  sub task_options { {attempts => 3, queue => 'important', timeout => 30} }
+
   sub run ($self, @args) {
 
     # Magic here! :)
   }
 
+  sub on_failed ($self, $job, $err, $will_retry) {
+    $job->app->log->error("Job failed: $err") unless $will_retry;
+  }
+
 =head1 DESCRIPTION
 
 L<Minion::Job> is a container for L<Minion> jobs.
+
+=head1 TASK OPTIONS
+
+Custom task classes can define a C<task_options> class method that returns a hash reference with defaults for jobs of
+that task. Options passed explicitly to L<Minion/"enqueue"> always take precedence.
+
+  sub task_options {
+    return {
+      attempts => 5,
+      backoff  => sub ($retries) { 10 * 2**$retries },
+      expire   => 3600,
+      priority => 5,
+      queue    => 'mail',
+      timeout  => 30
+    };
+  }
+
+These options are currently available:
+
+=over 2
+
+=item attempts
+
+Default for the C<attempts> option of L<Minion/"enqueue">.
+
+=item backoff
+
+Callback used instead of L<Minion/"backoff"> to calculate the delay for automatically retried jobs of this task.
+
+=item expire
+
+Default for the C<expire> option of L<Minion/"enqueue">.
+
+=item priority
+
+Default for the C<priority> option of L<Minion/"enqueue">.
+
+=item queue
+
+Default for the C<queue> option of L<Minion/"enqueue">.
+
+=item timeout
+
+Number of seconds after which the job is failed with the error C<Job timed out after Ns>. Note that this is implemented
+with C<alarm>, so blocking system calls and XS code may only be interrupted once they return.
+
+=back
+
+=head1 HOOKS
+
+Custom task classes can define the following optional methods, which are called with the job as first argument.
+Exceptions in hooks are logged and never change the outcome of the job. Closure tasks have no class hooks, but the
+corresponding global events of L<Minion> are emitted for them as well.
+
+=head2 on_failed
+
+  sub on_failed ($self, $job, $err, $will_retry) {...}
+
+Called after the job has transitioned to the C<failed> state, in the worker process managing the job or the process
+performing it. C<$will_retry> is true if the job was automatically moved back to C<inactive> for another attempt.
+
+=head2 on_finish
+
+  sub on_finish ($self, $job) {...}
+
+Called in the process performing the job, after the task was successful.
+
+=head2 on_finished
+
+  sub on_finished ($self, $job, $result) {...}
+
+Called after the job has transitioned to the C<finished> state, in the worker process managing the job or the process
+performing it.
+
+=head2 on_start
+
+  sub on_start ($self, $job) {...}
+
+Called in the process performing the job, right before the task is run.
 
 =head1 EVENTS
 
@@ -273,8 +405,8 @@ Get application from L<Minion/"app">.
 
   my $err = $job->execute;
 
-Perform job in this process and return C<undef> if the task was successful or an exception otherwise.  Note that this
-method should only be used to implement custom workers.
+Perform job in this process and return C<undef> if the task was successful or an exception otherwise. A C<timeout>
+from L</"TASK OPTIONS"> is enforced here. Note that this method should only be used to implement custom workers.
 
   # Perform job in foreground
   if (my $err = $job->execute) { $job->fail($err) }
@@ -287,7 +419,7 @@ method should only be used to implement custom workers.
   my $bool = $job->fail({whatever => 'Something went wrong!'});
 
 Transition from C<active> to C<failed> state with or without a result, and if there are attempts remaining, transition
-back to C<inactive> with a delay based on L<Minion/"backoff">.
+back to C<inactive> with a delay based on L<Minion/"backoff"> or the C<backoff> task option.
 
 =head2 finish
 
@@ -450,6 +582,12 @@ workers.
   $job->kill('INT');
 
 Send a signal to job performed with L</"start">. Note that this method should only be used to implement custom workers.
+
+=head2 new
+
+  my $job = Minion::Job->new(id => 23, minion => $minion, task => 'foo');
+
+Construct a new L<Minion::Job> object and install the hooks described in L</"HOOKS">.
 
 =head2 note
 
