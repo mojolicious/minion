@@ -83,20 +83,16 @@ sub finish_job { shift->_update(0, @_) }
 sub history {
   my $self = shift;
 
+  # One index range scan per hour, instead of computing and grouping EXTRACT() for millions of rows
   my $daily = $self->pg->db->query(
-    "SELECT EXTRACT(EPOCH FROM ts) AS epoch, COALESCE(failed_jobs, 0) AS failed_jobs,
-       COALESCE(finished_jobs, 0) AS finished_jobs
-     FROM (
-       SELECT EXTRACT (DAY FROM finished) AS day, EXTRACT(HOUR FROM finished) AS hour,
-         COUNT(*) FILTER (WHERE state = 'failed') AS failed_jobs,
+    "SELECT EXTRACT(EPOCH FROM ts) AS epoch, j.failed_jobs, j.finished_jobs
+     FROM GENERATE_SERIES(NOW() - INTERVAL '23 hour', NOW(), '1 hour') AS ts, LATERAL (
+       SELECT COUNT(*) FILTER (WHERE state = 'failed') AS failed_jobs,
          COUNT(*) FILTER (WHERE state = 'finished') AS finished_jobs
        FROM minion_jobs
-       WHERE finished > NOW() - INTERVAL '23 hours'
-       GROUP BY day, hour
-     ) AS j RIGHT OUTER JOIN (
-       SELECT *
-       FROM GENERATE_SERIES(NOW() - INTERVAL '23 hour', NOW(), '1 hour') AS ts
-     ) AS s ON EXTRACT(HOUR FROM ts) = j.hour AND EXTRACT(DAY FROM ts) = j.day
+       WHERE finished > GREATEST(DATE_TRUNC('hour', ts), NOW() - INTERVAL '23 hours')
+         AND finished < DATE_TRUNC('hour', ts) + INTERVAL '1 hour'
+     ) AS j
      ORDER BY epoch ASC"
   )->hashes->to_array;
 
