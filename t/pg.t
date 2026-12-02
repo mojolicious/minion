@@ -1151,6 +1151,31 @@ subtest 'Multiple attempts while processing' => sub {
   $worker->unregister;
 };
 
+subtest 'Backoff callback receives the task name' => sub {
+  $minion->reset({all => 1});
+  my @seen;
+  my $backoff = $minion->backoff;
+  $minion->backoff(sub {
+    my ($retries, $task) = @_;
+    push @seen, [$retries, $task];
+    return $task eq 'slow' ? 100 : 0;
+  });
+  $minion->add_task(slow => sub { die 'Intentional failure!' });
+  $minion->add_task(fast => sub { die 'Intentional failure!' });
+  my $slow = $minion->enqueue('slow', [], {attempts => 2});
+  my $fast = $minion->enqueue('fast', [], {attempts => 2});
+  $minion->perform_jobs_in_foreground;
+  is_deeply [sort map { $_->[1] } @seen], [qw(fast slow)], 'task names passed to callback';
+  is_deeply [map { $_->[0] } @seen],      [0, 0],          'retries passed to callback';
+  my $slow_info = $minion->job($slow)->info;
+  is $slow_info->{state}, 'inactive', 'slow job is waiting for its retry';
+  cmp_ok $slow_info->{delayed} - $slow_info->{retried}, '>=', 99, 'delay comes from the callback';
+  is $minion->job($fast)->info->{state}, 'failed', 'fast job was retried right away and failed again';
+  ok $minion->job($slow)->remove, 'slow job removed';
+  ok $minion->job($fast)->remove, 'fast job removed';
+  $minion->backoff($backoff);
+};
+
 subtest 'Multiple attempts during maintenance' => sub {
   my $id     = $minion->enqueue(exit => [] => {attempts => 2});
   my $worker = $minion->worker->register;

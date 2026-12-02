@@ -326,10 +326,11 @@ Backend, usually a L<Minion::Backend::Pg> object.
   my $cb  = $minion->backoff;
   $minion = $minion->backoff(sub {...});
 
-A callback used to calculate the delay for automatically retried jobs, defaults to C<(retries ** 4) + 15> (15, 16, 31,
-96, 271, 640...), which means that roughly C<25> attempts can be made in C<21> days.
+A callback used to calculate the delay for automatically retried jobs, receives the number of retries and the name of
+the task, defaults to C<(retries ** 4) + 15> (15, 16, 31, 96, 271, 640...), which means that roughly C<25> attempts
+can be made in C<21> days.
 
-  $minion->backoff(sub ($retries) {
+  $minion->backoff(sub ($retries, $task = undef) {
     return ($retries ** 4) + 15 + int(rand 30);
   });
 
