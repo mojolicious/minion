@@ -20,7 +20,7 @@ require Mojo::Pg;
 my $pg = Mojo::Pg->new($ENV{TEST_ONLINE});
 $pg->db->query('DROP SCHEMA IF EXISTS minion_app_test CASCADE');
 $pg->db->query('CREATE SCHEMA minion_app_test');
-plugin Minion => {Pg => $pg->search_path(['minion_app_test'])};
+plugin Minion => {Pg => Mojo::Pg->new($ENV{TEST_ONLINE})->search_path(['minion_app_test'])};
 
 app->minion->add_task(
   add => sub {

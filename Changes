@@ -10,6 +10,7 @@
   - Improved Mojolicious::Plugin::Minion::Admin with a new design.
   - Changed stats and history endpoints of Mojolicious::Plugin::Minion::Admin to /api/stats and /api/history.
   - Improved Mojolicious::Plugin::Minion::Admin to allow filtering jobs by tasks not registered in the current process.
+  - Improved Minion::Backend::Pg to not connect to the database on construction.
 
 12.0 2026-05-12
   - Added support for cron-style recurring jobs with schedule, unschedule, pause_schedule, resume_schedule,

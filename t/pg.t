@@ -23,6 +23,12 @@ $pg->db->query('CREATE SCHEMA minion_test');
 my $minion = Minion->new(Pg => $ENV{TEST_ONLINE});
 $minion->backend->pg->search_path(['minion_test']);
 
+subtest 'Lazy server version check' => sub {
+  my $pg = Minion->new(Pg => 'postgresql://127.0.0.1:1/minion')->backend->pg;
+  eval { $pg->emit(connection => {pg_server_version => 120000}) };
+  like $@, qr/PostgreSQL 13 or later is required/, 'right error';
+};
+
 subtest 'Nothing to repair' => sub {
   my $worker = $minion->repair->worker;
   isa_ok $worker->minion->app, 'Mojolicious', 'has default application';

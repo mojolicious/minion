@@ -175,9 +175,12 @@ sub lock {
 sub new {
   my $self = shift->SUPER::new(pg => Mojo::Pg->new(@_));
 
-  my $db = Mojo::Pg->new(@_)->db;
-  croak 'PostgreSQL 13 or later is required' if $db->dbh->{pg_server_version} < 130000;
-  $db->disconnect;
+  $self->pg->on(
+    connection => sub {
+      my ($pg, $dbh) = @_;
+      croak 'PostgreSQL 13 or later is required' if $dbh->{pg_server_version} < 130000;
+    }
+  );
 
   my $schema = path(__FILE__)->dirname->child('resources', 'migrations', 'pg.sql');
   $self->pg->auto_migrate(1)->migrations->name('minion')->from_file($schema);
