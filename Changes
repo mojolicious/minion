@@ -6,6 +6,7 @@
   - Added next schedule countdown to the dashboard of Mojolicious::Plugin::Minion::Admin.
   - Improved list_workers performance of Minion::Backend::Pg with many workers and active jobs.
   - Improved list_jobs performance of Minion::Backend::Pg with large job tables.
+  - Improved lock performance of Minion::Backend::Pg, especially with many concurrent lock calls.
   - Added CSRF protection to Mojolicious::Plugin::Minion::Admin.
   - Improved Mojolicious::Plugin::Minion::Admin to be a single page app built with Vue.js.
   - Improved Mojolicious::Plugin::Minion::Admin with a new design.

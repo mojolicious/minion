@@ -244,6 +244,9 @@ sub repair {
   # Expired jobs
   $db->query("DELETE FROM minion_jobs WHERE state = 'inactive' AND expires <= NOW()");
 
+  # Expired locks (lock() only cleans up names that get locked again)
+  $db->query("DELETE FROM minion_locks WHERE expires <= NOW()");
+
   # Jobs with missing worker (can be retried)
   $db->query(
     "SELECT id, retries FROM minion_jobs AS j
@@ -1166,7 +1169,7 @@ Remove C<failed>, C<finished> or C<inactive> job from queue.
 
   $backend->repair;
 
-Repair worker registry and job queue if necessary.
+Repair worker registry, job queue and locks if necessary.
 
 =head2 reset
 

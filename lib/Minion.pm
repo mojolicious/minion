@@ -1001,7 +1001,7 @@ Same as L</"perform_jobs">, but all jobs are performed in the current process, w
 
   $minion = $minion->repair;
 
-Repair worker registry and job queue if necessary.
+Repair worker registry, job queue and locks if necessary.
 
 =head2 reset
 

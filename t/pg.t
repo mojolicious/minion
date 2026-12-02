@@ -29,9 +29,9 @@ subtest 'Nothing to repair' => sub {
 };
 
 subtest 'Migrate up and down' => sub {
-  is $minion->backend->pg->migrations->active,             25, 'active version is 25';
+  is $minion->backend->pg->migrations->active,             26, 'active version is 26';
   is $minion->backend->pg->migrations->migrate(0)->active, 0,  'active version is 0';
-  is $minion->backend->pg->migrations->migrate->active,    25, 'active version is 25';
+  is $minion->backend->pg->migrations->migrate->active,    26, 'active version is 26';
 };
 
 subtest 'Register and unregister' => sub {
@@ -287,6 +287,7 @@ subtest 'Exclusive lock' => sub {
   ok !$minion->unlock('foo'),                    'not unlocked again';
   ok $minion->lock('yada', 3600, {limit => 1}),  'locked';
   ok !$minion->lock('yada', 3600, {limit => 1}), 'not locked again';
+  ok !$minion->lock('neg', 3600, {limit => -1}), 'not locked with negative limit';
 };
 
 subtest 'Shared lock' => sub {
@@ -337,6 +338,20 @@ subtest 'List locks' => sub {
   is $minion->backend->list_locks(0, 10, {names => ['yada']})->{total}, 0, 'no results';
   $minion->unlock('test');
   is $minion->backend->list_locks(0, 10)->{total}, 0, 'no results';
+};
+
+subtest 'Expired locks are cleaned up' => sub {
+  my $db    = $minion->backend->pg->db;
+  my $count = sub { $db->query('SELECT COUNT(*) FROM minion_locks WHERE name = ?', shift)->array->[0] };
+  $db->query(q{INSERT INTO minion_locks (name, expires) VALUES ('clean1', NOW() - INTERVAL '1 second')});
+  $db->query(q{INSERT INTO minion_locks (name, expires) VALUES ('clean2', NOW() - INTERVAL '1 second')});
+  ok $minion->lock('clean1', 3600), 'locked';
+  is $count->('clean1'), 1, 'expired lock removed';
+  is $count->('clean2'), 1, 'expired lock with other name untouched';
+  $minion->repair;
+  is $count->('clean2'), 0, 'expired lock removed by repair';
+  is $count->('clean1'), 1, 'active lock kept by repair';
+  ok $minion->unlock('clean1'), 'unlocked';
 };
 
 subtest 'Lock with guard' => sub {

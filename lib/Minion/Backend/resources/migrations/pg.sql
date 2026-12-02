@@ -119,3 +119,20 @@ CREATE INDEX ON minion_schedules (next_run) WHERE NOT paused;
 
 -- 25 down
 DROP TABLE IF EXISTS minion_schedules;
+
+-- 26 up
+CREATE OR REPLACE FUNCTION minion_lock(TEXT, INT, INT) RETURNS BOOL AS $$
+DECLARE
+  new_expires TIMESTAMP WITH TIME ZONE = NOW() + (INTERVAL '1 second' * $2);
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('minion_lock'), hashtext($1));
+  DELETE FROM minion_locks WHERE name = $1 AND expires <= NOW();
+  IF (SELECT COUNT(*) >= $3 FROM (SELECT 1 FROM minion_locks WHERE name = $1 LIMIT GREATEST($3, 0)) AS l) THEN
+    RETURN false;
+  END IF;
+  IF new_expires > NOW() THEN
+    INSERT INTO minion_locks (name, expires) VALUES ($1, new_expires);
+  END IF;
+  RETURN TRUE;
+END;
+$$ LANGUAGE plpgsql;
