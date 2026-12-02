@@ -4,15 +4,12 @@
   - Added job slot utilization gauge to the dashboard of Mojolicious::Plugin::Minion::Admin.
   - Added worker rack to the dashboard of Mojolicious::Plugin::Minion::Admin.
   - Added next schedule countdown to the dashboard of Mojolicious::Plugin::Minion::Admin.
-  - Improved list_workers performance of Minion::Backend::Pg with many workers and active jobs.
-  - Improved list_jobs performance of Minion::Backend::Pg with large job tables.
-  - Improved lock performance of Minion::Backend::Pg, especially with many concurrent lock calls.
+  - Improved history, list_jobs, list_workers, lock, repair and stats performance of Minion::Backend::Pg.
   - Added CSRF protection to Mojolicious::Plugin::Minion::Admin.
   - Improved Mojolicious::Plugin::Minion::Admin to be a single page app built with Vue.js.
   - Improved Mojolicious::Plugin::Minion::Admin with a new design.
   - Changed stats and history endpoints of Mojolicious::Plugin::Minion::Admin to /api/stats and /api/history.
   - Improved Mojolicious::Plugin::Minion::Admin to allow filtering jobs by tasks not registered in the current process.
-  - Improved history performance in Minion::Backend::Pg.
 
 12.0 2026-05-12
   - Added support for cron-style recurring jobs with schedule, unschedule, pause_schedule, resume_schedule,

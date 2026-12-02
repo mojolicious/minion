@@ -230,11 +230,11 @@ sub repair {
 
   # Old jobs with no unresolved dependencies
   $db->query(
-    "DELETE FROM minion_jobs
-     WHERE id IN (
-      SELECT id FROM minion_jobs WHERE state = 'finished' AND finished <= NOW() - INTERVAL '1 second' * ?
-      EXCEPT SELECT unnest(parents) AS id FROM minion_jobs WHERE state != 'finished'
-    )", $minion->remove_after
+    "DELETE FROM minion_jobs AS j
+     WHERE state = 'finished' AND finished <= NOW() - INTERVAL '1 second' * ? AND NOT EXISTS (
+       SELECT 1 FROM (SELECT unnest(parents) AS id FROM minion_jobs WHERE state != 'finished' AND parents <> '{}') AS p
+       WHERE p.id = j.id
+     )", $minion->remove_after
   );
 
   # Expired jobs
@@ -305,19 +305,23 @@ sub stats {
   my $self = shift;
 
   my $stats = $self->pg->db->query(
-    "SELECT
-       (SELECT COUNT(*) FROM minion_jobs WHERE state = 'inactive' AND (expires IS NULL OR expires > NOW())) AS inactive_jobs,
-       (SELECT COUNT(*) FROM minion_jobs WHERE state = 'active') AS active_jobs,
-       (SELECT COUNT(*) FROM minion_jobs WHERE state = 'failed') AS failed_jobs,
-       (SELECT COUNT(*) FROM minion_jobs WHERE state = 'finished') AS finished_jobs,
-       (SELECT COUNT(*) FROM minion_jobs WHERE state = 'inactive' AND delayed > NOW()) AS delayed_jobs,
+    "SELECT j.*,
        (SELECT COUNT(*) FROM minion_locks WHERE expires > NOW()) AS active_locks,
        (SELECT COUNT(*) FROM minion_schedules WHERE NOT paused) AS schedules,
        (SELECT COUNT(*) FROM minion_schedules WHERE paused) AS inactive_schedules,
-       (SELECT COUNT(DISTINCT worker) FROM minion_jobs mj WHERE state = 'active') AS active_workers,
+       (SELECT COUNT(DISTINCT worker) FROM minion_jobs WHERE state = 'active') AS active_workers,
        (SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM minion_jobs_id_seq) AS enqueued_jobs,
        (SELECT COUNT(*) FROM minion_workers) AS workers,
-       EXTRACT(EPOCH FROM NOW() - PG_POSTMASTER_START_TIME()) AS uptime"
+       EXTRACT(EPOCH FROM NOW() - PG_POSTMASTER_START_TIME()) AS uptime
+     FROM (
+       -- One pass over all jobs, COUNT(DISTINCT) stays outside because it would prevent a parallel scan
+       SELECT COUNT(*) FILTER (WHERE state = 'inactive' AND (expires IS NULL OR expires > NOW())) AS inactive_jobs,
+         COUNT(*) FILTER (WHERE state = 'active') AS active_jobs,
+         COUNT(*) FILTER (WHERE state = 'failed') AS failed_jobs,
+         COUNT(*) FILTER (WHERE state = 'finished') AS finished_jobs,
+         COUNT(*) FILTER (WHERE state = 'inactive' AND delayed > NOW()) AS delayed_jobs
+       FROM minion_jobs
+     ) AS j"
   )->hash;
   $stats->{inactive_workers} = $stats->{workers} - $stats->{active_workers};
 
