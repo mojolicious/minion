@@ -5,7 +5,8 @@
   - Added worker rack to the dashboard of Mojolicious::Plugin::Minion::Admin.
   - Added next schedule countdown to the dashboard of Mojolicious::Plugin::Minion::Admin.
   - Added CSRF protection to Mojolicious::Plugin::Minion::Admin.
-  - Added task argument to backoff callback in Minion and auto_retry_job method in Minion::Backend.
+  - Added task argument to backoff callback in Minion and auto_retry_job method in Minion::Backend. Callbacks with
+    signatures need to be updated to sub ($retries, $task = undef) {...}.
   - Changed stats and history endpoints of Mojolicious::Plugin::Minion::Admin to /api/stats and /api/history.
   - Improved history, list_jobs, list_workers, lock, repair and stats performance of Minion::Backend::Pg.
   - Improved Mojolicious::Plugin::Minion::Admin to be a single page app built with Vue.js.
