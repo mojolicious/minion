@@ -102,7 +102,7 @@ L<Minion::Backend> inherits all methods from L<Mojo::Base> and implements the fo
 
   my $bool = $backend->auto_retry_job($job_id, $retries, $attempts, $task);
 
-Automatically L</"retry"> job with L<Minion/"backoff"> if there are attempts left, used to implement backends like
+Automatically L</"retry_job"> job with L<Minion/"backoff"> if there are attempts left, used to implement backends like
 L<Minion::Backend::Pg>.
 
 =head2 broadcast
