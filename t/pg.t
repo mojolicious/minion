@@ -1184,13 +1184,13 @@ subtest 'Filter delayed jobs' => sub {
   is $results->{total},       1,        'one delayed job';
   is $results->{jobs}[0]{id}, $delayed, 'right job';
   $results = $backend->list_jobs(0, 10, {delayed => 0});
-  is $results->{total},       1,      'one job that is not delayed';
-  is $results->{jobs}[0]{id}, $ready, 'right job';
-  is $backend->list_jobs(0, 10, {delayed => undef})->{total}, 2, 'filter disabled';
-  is $minion->jobs({delayed => 1})->total, 1, 'delayed filter works through jobs';
+  is $results->{total},                                       1,      'one job that is not delayed';
+  is $results->{jobs}[0]{id},                                 $ready, 'right job';
+  is $backend->list_jobs(0, 10, {delayed => undef})->{total}, 2,      'filter disabled';
+  is $minion->jobs({delayed => 1})->total,                    1,      'delayed filter works through jobs';
   is $backend->list_jobs(0, 10, {delayed => 1, states => ['inactive']})->{total}, 1, 'combined with states';
   is $backend->list_jobs(0, 10, {delayed => 1, states => ['active']})->{total},   0, 'no active delayed jobs';
-  is $minion->stats->{delayed_jobs}, 1, 'same count as stats';
+  is $minion->stats->{delayed_jobs},                                              1, 'same count as stats';
   $minion->reset({all => 1});
 };
 
