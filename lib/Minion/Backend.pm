@@ -344,6 +344,13 @@ These options are currently available:
 
 List only jobs before this id.
 
+=item delayed
+
+  delayed => 1
+
+List only jobs that are delayed if the value is true, or only jobs that are not delayed if the value is false. A job
+is delayed if the time it was delayed to is still in the future.
+
 =item ids
 
   ids => ['23', '24']
