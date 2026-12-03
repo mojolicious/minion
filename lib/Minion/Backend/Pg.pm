@@ -403,10 +403,10 @@ sub _update {
   return undef unless my $row = $self->pg->db->query(
     "UPDATE minion_jobs SET finished = NOW(), result = ?, state = ?
      WHERE id = ? AND retries = ? AND state = 'active'
-     RETURNING attempts", {json => $result}, $fail ? 'failed' : 'finished', $id, $retries
+     RETURNING attempts, task", {json => $result}, $fail ? 'failed' : 'finished', $id, $retries
   )->array;
 
-  return $fail ? $self->auto_retry_job($id, $retries, $row->[0]) : 1;
+  return $fail ? $self->auto_retry_job($id, $retries, $row->[0], $row->[1]) : 1;
 }
 
 1;

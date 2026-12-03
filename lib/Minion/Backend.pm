@@ -6,9 +6,9 @@ use Carp qw(croak);
 has minion => undef, weak => 1;
 
 sub auto_retry_job {
-  my ($self, $id, $retries, $attempts) = @_;
+  my ($self, $id, $retries, $attempts, $task) = @_;
   return 1 if $attempts <= 1;
-  my $delay = $self->minion->backoff->($retries);
+  my $delay = $self->minion->backoff->($retries, $task);
   return $self->retry_job($id, $retries, {attempts => $attempts > 1 ? $attempts - 1 : 1, delay => $delay});
 }
 
@@ -100,7 +100,7 @@ L<Minion::Backend> inherits all methods from L<Mojo::Base> and implements the fo
 
 =head2 auto_retry_job
 
-  my $bool = $backend->auto_retry_job($job_id, $retries, $attempts);
+  my $bool = $backend->auto_retry_job($job_id, $retries, $attempts, $task);
 
 Automatically L</"retry"> job with L<Minion/"backoff"> if there are attempts left, used to implement backends like
 L<Minion::Backend::Pg>.

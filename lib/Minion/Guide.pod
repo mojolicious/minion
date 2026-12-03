@@ -379,7 +379,14 @@ The delay between retries is determined by L<Minion/"backoff">, which defaults t
 the formula by providing your own callback.
 
   # Add some randomness to spread retry load
-  $minion->backoff(sub ($retries) { ($retries ** 4) + 15 + int(rand 30) });
+  # and wait twice as long before retrying the task "slow"
+  $minion->backoff(sub ($retries, $task = undef) {
+    my $delay = ($retries ** 4) + 15 + int(rand 30);
+    return $task && $task eq 'slow' ? $delay * 2 : $delay;
+  });
+
+The callback receives the number of retries and the name of the task, which allows for different delays per task. The
+task name may be C<undef> for backends that do not provide it.
 
 =head2 Named locks
 
