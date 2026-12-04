@@ -1,4 +1,6 @@
 
+13.01  UNRELEASED
+
 13.0  2026-12-04
   - Added dark mode to Mojolicious::Plugin::Minion::Admin.
   - Added job slot utilization gauge to the dashboard of Mojolicious::Plugin::Minion::Admin.
