@@ -1,5 +1,5 @@
 
-13.0 UNRELEASED
+13.0  2026-12-04
   - Added dark mode to Mojolicious::Plugin::Minion::Admin.
   - Added job slot utilization gauge to the dashboard of Mojolicious::Plugin::Minion::Admin.
   - Added worker rack to the dashboard of Mojolicious::Plugin::Minion::Admin.
@@ -14,7 +14,7 @@
   - Improved Mojolicious::Plugin::Minion::Admin to allow filtering jobs by tasks not registered in the current process.
   - Improved Minion::Backend::Pg to not connect to the database on construction.
 
-12.0 2026-05-12
+12.0  2026-05-12
   - Added support for cron-style recurring jobs with schedule, unschedule, pause_schedule, resume_schedule,
     list_schedules and dispatch_schedules methods to Minion.
   - Added enqueue_from_schedule event to Minion.
@@ -28,7 +28,7 @@
   - Improved Minion::Job to store process ids in job notes for easier debugging.
   - Fixed compatibility with new versions of DBD::Pg.
 
-11.0 2025-08-21
+11.0  2025-08-21
   - Minion::Backend::Pg now requires PostgreSQL 13.
   - Removed experimetnal status from lax dependency support.
   - Added support for task limits.
@@ -36,10 +36,10 @@
   - Added spare remote control command, this allows workers to be paused again by combining jobs and spare.
   - Fixed a problem where remote control commands would not immediately update the worker status.
 
-10.31 2024-09-21
+10.31  2024-09-21
   - Restore old repair behavior for job dependencies without performance loss. (HEM42)
 
-10.30 2024-06-05
+10.30  2024-06-05
   - Improved stats performance in Minion::Backend::Pg by an order of magnitude. (rshingleton)
 
 10.29  2024-03-19
