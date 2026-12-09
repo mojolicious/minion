@@ -12,6 +12,18 @@
           <span></span>
           <span class="minion-tasks-value">{{ row.count.toLocaleString() }}</span>
         </div>
+        <!-- Tasks that ran recently only show their name, there is nothing running to measure -->
+        <router-link
+          v-else-if="row.recent"
+          class="minion-tasks-row minion-tasks-recent"
+          :style="{'--minion-recent': row.recent}"
+          :title="row.task"
+          :to="{name: 'jobs', query: {task: row.task}}"
+        >
+          <span class="minion-tasks-name">{{ row.task }}</span>
+          <span></span>
+          <span></span>
+        </router-link>
         <router-link
           v-else
           class="minion-tasks-row"
@@ -36,15 +48,20 @@ const ROWS = 5;
 export default {
   name: 'RunningTasksTile',
   props: {
-    jobs: {type: Array, required: true}
+    jobs: {type: Array, required: true},
+    recent: {type: Array, required: true}
   },
   computed: {
     max() {
-      return Math.max(1, ...this.rows.filter(row => !row.other).map(row => row.count));
+      return Math.max(1, ...this.rows.filter(row => !row.other && !row.recent).map(row => row.count));
     },
     rows() {
       const {tasks} = this;
-      if (tasks.length <= ROWS) return tasks;
+      if (tasks.length <= ROWS) {
+        const running = new Set(tasks.map(row => row.task));
+        const done = [...new Set(this.recent.map(job => job.task))].filter(task => !running.has(task));
+        return [...tasks, ...done.slice(0, ROWS - tasks.length).map((task, i) => ({recent: i + 1, task}))];
+      }
       const rest = tasks.slice(ROWS - 1);
       const count = rest.reduce((sum, task) => sum + task.count, 0);
       return [...tasks.slice(0, ROWS - 1), {count, other: true, task: `${rest.length.toLocaleString()} other tasks`}];

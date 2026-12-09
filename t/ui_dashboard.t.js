@@ -234,10 +234,11 @@ t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
         const mocked = await context.newPage();
         await mocked.clock.install();
         mocked.requested = [];
-        const busy = jobs.map(job => job.id);
-        await mocked.route(/\/api\/workers/, route =>
-          route.fulfill({json: {total: 1, workers: [worker(busy.length, 0, {busy})]}})
-        );
+        mocked.busy = jobs.map(job => job.id);
+        await mocked.route(/\/api\/workers/, route => {
+          const busy = mocked.busy;
+          route.fulfill({json: {total: 1, workers: [worker(busy.length, 0, {busy})]}});
+        });
         await mocked.route(/\/api\/jobs\?/, route => {
           const ids = new URL(route.request().url()).searchParams.getAll('id').map(Number);
           mocked.requested.push(ids);
@@ -289,6 +290,56 @@ t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
         'every job fetched once'
       );
       await many.close();
+
+      // Jobs that stop running fill the free rows, faded and without the glint
+      const done = (id, task, seconds, state, after) => ({...job(id, task, seconds), finished: ago(after), state});
+      const few = await running([
+        job(1, 'alpha', 30),
+        done(2, 'beta', 95, 'finished', 5),
+        done(3, 'alpha', 60, 'failed', 20),
+        done(4, 'gamma', 40, 'inactive', 10)
+      ]);
+      few.busy = [1];
+      await Promise.all([few.waitForRequest(/\/api\/workers/), few.clock.runFor(60000)]);
+      await longest(few).locator('.minion-tasks-recent').first().waitFor();
+      const recentRows = page => page.locator('.minion-tasks-recent');
+      t.same(
+        await longest(few).locator('.minion-tasks-name').allInnerTexts(),
+        ['alpha', 'beta', 'alpha'],
+        'running job first, then the last finished ones'
+      );
+      t.same(
+        await recentRows(longest(few)).locator('.minion-tasks-value').allInnerTexts(),
+        ['1m 30s', '40s'],
+        'final run times'
+      );
+      t.same(
+        await recentRows(longest(few)).evaluateAll(rows => rows.map(row => getComputedStyle(row).opacity)),
+        ['0.6', '0.5'],
+        'fading towards the end'
+      );
+      t.same(
+        await recentRows(longest(few))
+          .locator('.minion-tasks-bar')
+          .evaluateAll(bars => bars.map(bar => getComputedStyle(bar, '::after').display)),
+        ['none', 'none'],
+        'no glint for finished jobs'
+      );
+      t.same(await names(few), ['alpha', 'beta'], 'tasks still running are not repeated');
+      t.same(await counts(few), ['1'], 'no count for finished tasks');
+      t.equal(await recentRows(tasks(few)).locator('.minion-tasks-track').count(), 0, 'no bar for finished tasks');
+      t.match(await recentRows(tasks(few)).getAttribute('href'), /\/jobs\?task=beta$/, 'opens the jobs of the task');
+      await Promise.all([few.waitForRequest(/\/api\/workers/), few.clock.runFor(60000)]);
+      await few.waitForTimeout(100);
+      t.same(
+        few.requested,
+        [
+          [1, 2, 3, 4],
+          [2, 3, 4]
+        ],
+        'finished jobs fetched once more'
+      );
+      await few.close();
 
       const fleet = await running(Array.from({length: 250}, (_, i) => job(i + 1, 'bulk', i)));
       await tasks(fleet).getByText('250').waitFor();

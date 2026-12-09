@@ -6,8 +6,8 @@
     <!-- The last five minutes, then the work in progress, then the last day -->
     <ThroughputTile />
     <BacklogTile :backlog="backlog" />
-    <RunningTasksTile :jobs="running" />
-    <LongestRunningTile :jobs="running" />
+    <RunningTasksTile :jobs="running" :recent="recent" />
+    <LongestRunningTile :jobs="running" :recent="recent" />
     <HistoryTile />
   </div>
 </template>
@@ -27,6 +27,9 @@ import store from './store.js';
 // Job ids per request, so even large fleets stay well below the request line limit
 const CHUNK = 100;
 
+// Finished jobs remembered to fill the task tiles, as many as they have rows
+const RECENT = 5;
+
 export default {
   name: 'MinionDashboard',
   components: {
@@ -40,7 +43,7 @@ export default {
     ThroughputTile
   },
   data() {
-    return {jobs: {}, rawWorkers: [], store};
+    return {jobs: {}, rawWorkers: [], recent: [], store};
   },
   computed: {
     backlog() {
@@ -91,22 +94,30 @@ export default {
     clearInterval(this.timer);
   },
   methods: {
-    // Task and start of a job never change, so every running job is only fetched once and forgotten when it is done
+    // Task and start of a job never change, so every running job is only fetched once, and once more when it is done
     async loadJobs() {
       const ids = this.rawWorkers.flatMap(worker => worker.jobs);
       const jobs = Object.fromEntries(ids.flatMap(id => (this.jobs[id] ? [[id, this.jobs[id]]] : [])));
-      const missing = ids.filter(id => jobs[id] === undefined);
+      const gone = new Set(Object.keys(this.jobs).map(Number));
+      for (const id of ids) gone.delete(id);
+      const wanted = [...ids.filter(id => jobs[id] === undefined), ...gone];
+      const recent = [];
       try {
-        for (let i = 0; i < missing.length; i += CHUNK) {
-          const chunk = missing.slice(i, i + CHUNK);
-          for (const {id, started, task} of (await getData('jobs', {id: chunk, limit: chunk.length})).jobs) {
-            jobs[id] = {id, started, task};
+        for (let i = 0; i < wanted.length; i += CHUNK) {
+          const chunk = wanted.slice(i, i + CHUNK);
+          const found = (await getData('jobs', {id: chunk, limit: chunk.length})).jobs;
+          for (const {finished, id, started, state, task} of found) {
+            // Retried jobs are waiting again and not done yet
+            if (!gone.has(id)) jobs[id] = {id, started, task};
+            else if (state === 'finished' || state === 'failed') recent.push({finished, id, started, task});
           }
         }
       } catch (error) {
         console.warn(error);
       }
       this.jobs = jobs;
+      recent.sort((a, b) => Date.parse(b.finished) - Date.parse(a.finished));
+      if (recent.length > 0) this.recent = [...recent, ...this.recent].slice(0, RECENT);
     },
     async loadWorkers() {
       const {active_jobs: active, workers} = this.store.stats;
@@ -343,6 +354,13 @@ export default {
 }
 .minion-tasks-row:nth-child(5) .minion-tasks-bar::after {
   animation-delay: 0.6s;
+}
+/* Finished work only fills free rows, it fades towards the end of the list and does not glint */
+.minion-tasks-recent {
+  opacity: calc(0.7 - var(--minion-recent) * 0.1);
+}
+.minion-tasks-recent .minion-tasks-bar::after {
+  display: none;
 }
 @keyframes minion-tasks-glint {
   40%,

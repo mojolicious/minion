@@ -7,9 +7,11 @@
     </div>
     <div class="minion-tasks-rows">
       <router-link
-        v-for="job in longest"
+        v-for="job in rows"
         :key="job.id"
         class="minion-tasks-row"
+        :class="{'minion-tasks-recent': job.recent}"
+        :style="{'--minion-recent': job.recent}"
         :to="{name: 'jobs', query: {id: job.id}}"
         :title="`${job.task}, job ${job.id}`"
       >
@@ -36,7 +38,8 @@ const duration = seconds => {
 export default {
   name: 'LongestRunningTile',
   props: {
-    jobs: {type: Array, required: true}
+    jobs: {type: Array, required: true},
+    recent: {type: Array, required: true}
   },
   data() {
     return {now: Date.now()};
@@ -50,7 +53,15 @@ export default {
         .map(job => ({...job, label: duration(job.seconds)}));
     },
     max() {
-      return Math.max(1, ...this.longest.map(job => job.seconds));
+      return Math.max(1, ...this.rows.map(job => job.seconds));
+    },
+    // Free rows show how long the last jobs took, a baseline for the running ones
+    rows() {
+      const done = this.recent.slice(0, ROWS - this.longest.length).map((job, i) => {
+        const seconds = Math.max(Math.floor((Date.parse(job.finished) - Date.parse(job.started)) / 1000), 0);
+        return {...job, label: duration(seconds), recent: i + 1, seconds};
+      });
+      return [...this.longest, ...done];
     }
   },
   // Run times tick locally, the start of a job never changes
