@@ -510,8 +510,8 @@ subtest 'Dispatch schedules with concurrent dispatchers' => sub {
 
   my $blocker = $minion->backend->pg->db;
   my $tx      = $blocker->begin;
-  is $blocker->query(q{SELECT pg_try_advisory_xact_lock(hashtext('minion.schedules'))})->array->[0], 1,
-    'blocker holds lock';
+  is $blocker->query(q{SELECT pg_try_advisory_xact_lock(hashtext(CONCAT('minion.schedules.', CURRENT_SCHEMA())))})
+    ->array->[0], 1, 'blocker holds lock';
   is_deeply $minion->dispatch_schedules, [], 'second dispatcher backs off';
   $tx->commit;
   undef $blocker;

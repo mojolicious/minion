@@ -38,7 +38,9 @@ sub dispatch_schedules {
 
   my $db = $self->pg->db;
   my $tx = $db->begin;
-  return [] unless $db->query(q{SELECT pg_try_advisory_xact_lock(hashtext('minion.schedules'))})->array->[0];
+  return []
+    unless $db->query(q{SELECT pg_try_advisory_xact_lock(hashtext(CONCAT('minion.schedules.', CURRENT_SCHEMA())))})
+    ->array->[0];
 
   my $due = $db->query(
     q{SELECT id, args, attempts, cron, expire, lax, name, EXTRACT(EPOCH FROM next_run) AS next_run,

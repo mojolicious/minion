@@ -1,5 +1,7 @@
 
 13.02  UNRELEASED
+  - Fixed dispatch_schedules in Minion::Backend::Pg to scope its advisory lock to the current schema, so Minion
+    instances in different schemas of the same database no longer block each other.
 
 13.01  2026-12-09
   - Added running tasks and longest running jobs to the dashboard of Mojolicious::Plugin::Minion::Admin, replacing
