@@ -21,7 +21,7 @@ has missing_after                  => 1800;
 has [qw(remove_after stuck_after)] => 172800;
 has tasks                          => sub { {} };
 
-our $VERSION = '13.02';
+our $VERSION = '13.03';
 
 sub add_task {
   my ($self, $name, $task) = @_;
