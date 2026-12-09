@@ -316,11 +316,46 @@ export default {
   display: block;
   height: 100%;
   min-width: 2px;
+  overflow: hidden;
+  position: relative;
   transition: width 0.6s ease;
+}
+/* One glint sweeps through the bar and rests, so even a single full bar shows the work is still in progress, moved with
+   a transform to stay off the main thread on dashboards left open all day */
+.minion-tasks-bar::after {
+  animation: minion-tasks-glint 3.2s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent 20%, var(--minion-tile-hue), transparent 80%);
+  content: '';
+  inset: 0;
+  opacity: 0.6;
+  position: absolute;
+  transform: translateX(-100%);
+}
+/* Rows glint one after another, a ripple down the chart instead of a mechanical blink */
+.minion-tasks-row:nth-child(2) .minion-tasks-bar::after {
+  animation-delay: 0.15s;
+}
+.minion-tasks-row:nth-child(3) .minion-tasks-bar::after {
+  animation-delay: 0.3s;
+}
+.minion-tasks-row:nth-child(4) .minion-tasks-bar::after {
+  animation-delay: 0.45s;
+}
+.minion-tasks-row:nth-child(5) .minion-tasks-bar::after {
+  animation-delay: 0.6s;
+}
+@keyframes minion-tasks-glint {
+  40%,
+  100% {
+    transform: translateX(100%);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .minion-tasks-bar {
     transition: none;
+  }
+  .minion-tasks-bar::after {
+    display: none;
   }
 }
 
