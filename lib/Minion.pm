@@ -1440,6 +1440,12 @@ Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
 
 Licensed under the MIT License, L<http://creativecommons.org/licenses/MIT>.
 
+=head2 DSEG
+
+  Copyright (C) 2017, keshikan, with Reserved Font Name "DSEG".
+
+Licensed under the SIL OFL 1.1, L<http://scripts.sil.org/OFL>.
+
 =head1 AUTHORS
 
 =head2 Project Founder

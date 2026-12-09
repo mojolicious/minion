@@ -61,8 +61,7 @@ function worker(jobs, spare, {age = 0, busy = [], host} = {}) {
   };
 }
 const gauge = page => tile(page, 'Job slots');
-const center = page => gauge(page).locator('.minion-slot-center').innerText();
-const caption = page => gauge(page).locator('.minion-slot-caption').innerText();
+const details = page => gauge(page).locator('#slot-gauge').getAttribute('aria-label');
 
 t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
   const {page, url, errorLogs, teardown} = await launchUi('minion_ui_dashboard');
@@ -74,10 +73,11 @@ t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
       await tile(page, 'Processed jobs').getByText('3', {exact: true}).waitFor();
       t.equal(await value(page, 'Processed jobs'), '3', 'processed jobs');
       t.equal(await value(page, 'Delayed jobs'), '1', 'delayed jobs');
+      await tile(page, 'Next schedule').locator('.minion-schedule-lit').waitFor();
       t.match(
-        await tile(page, 'Next schedule').locator('.minion-schedule-name').innerText(),
-        /^(hourly_sync|daily_cleanup)$/,
-        'next schedule'
+        await tile(page, 'Next schedule').getAttribute('title'),
+        /^(hourly_sync|daily_cleanup) at \d\d:\d\d$/,
+        'next schedule in the tooltip'
       );
       t.match(await value(page, 'Next schedule'), /^\d\d:\d\d$/, 'within the hour');
 
@@ -98,11 +98,30 @@ t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
         })
       );
       await soon.goto(url);
-      await tile(soon, 'Next schedule').getByText('sync').waitFor();
+      await tile(soon, 'Next schedule').locator('.minion-schedule-lit').waitFor();
+      t.match(await tile(soon, 'Next schedule').getAttribute('title'), /^sync at \d\d:\d\d$/, 'paused one skipped');
       t.equal(await value(soon, 'Next schedule'), '02:05', 'countdown');
       await soon.clock.runFor(1000);
       t.equal(await value(soon, 'Next schedule'), '02:04', 'ticks');
       await soon.close();
+
+      // Longer waits light up the hour digits, and past 99 hours the display switches to days
+      for (const [seconds, countdown, title] of [
+        [82 * 60 + 53, '1:22:53', /^later at \d\d:\d\d$/],
+        [6 * 86400, '6d', /^later at \w{3} \d{1,2}, \d\d:\d\d$/]
+      ]) {
+        const later = await context.newPage();
+        await later.clock.install();
+        const run = new Date(Date.now() + seconds * 1000).toISOString();
+        await later.route(/\/api\/schedules/, route =>
+          route.fulfill({json: {schedules: [{name: 'later', next_run: run, paused: false}], total: 1}})
+        );
+        await later.goto(url);
+        await tile(later, 'Next schedule').locator('.minion-schedule-lit').waitFor();
+        t.equal(await value(later, 'Next schedule'), countdown, `countdown of ${countdown}`);
+        t.match(await tile(later, 'Next schedule').getAttribute('title'), title, `tooltip for ${countdown}`);
+        await later.close();
+      }
 
       const none = await context.newPage();
       await none.route(/\/api\/schedules/, route => route.fulfill({json: {schedules: [], total: 0}}));
@@ -117,7 +136,7 @@ t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
       await history.locator('.minion-history-bar').first().waitFor();
       t.equal(await history.locator('.minion-history-bar').count(), 24, 'one bar per hour of the last day');
       t.equal(await history.locator('.minion-activity-total').innerText(), '3', 'jobs processed in the last day');
-      t.equal(await history.locator('.minion-activity-finished').count(), 1, 'jobs finished in one hour');
+      t.equal(await history.locator('.minion-activity-bar').count(), 1, 'jobs processed in one hour');
 
       const bar = history.locator('.minion-history-bar').last();
       t.match(await bar.getAttribute('aria-label'), /^\d\d:00: 2 finished, 1 failed$/, 'last hour');
@@ -132,14 +151,14 @@ t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
 
     await t.test('Job slots', async t => {
       await page.goto(url);
-      await gauge(page).getByText('of 4 slots busy').waitFor();
-      t.equal(await center(page), '1', 'one slot busy');
-      t.equal(await caption(page), 'of 4 slots busy', 'of four');
-      t.equal(await gauge(page).locator('.minion-slot-spare').innerText(), '+ 1 spare', 'spare slots');
+      await gauge(page).getByText('/ 4').waitFor();
+      t.equal(await value(page, 'Job slots'), '1 / 4', 'one of four slots busy');
       t.equal(await gauge(page).locator('.minion-slot-segment').count(), 5, 'one segment per slot');
       t.equal(await gauge(page).locator('.minion-slot-lit').count(), 1, 'one segment lit');
       t.equal(await gauge(page).locator('.minion-slot-extra').count(), 1, 'one spare segment');
-      t.equal(await page.locator('#slot-gauge').getAttribute('aria-label'), '1 of 4 slots busy, 1 spare', 'label');
+      const description = '1 of 4 slots busy, 1 spare, 2 workers on 1 host';
+      t.equal(await details(page), description, 'label');
+      t.equal(await gauge(page).getAttribute('title'), description, 'tooltip');
 
       const context = page.context();
       const fleet = await slots(
@@ -148,96 +167,137 @@ t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
         Array.from({length: 100}, () => worker(4, 1)),
         [380]
       );
-      t.equal(await center(fleet), '380', 'fleet');
-      t.equal(await caption(fleet), 'of 400 slots busy', 'fleet capacity');
+      t.equal(await value(fleet, 'Job slots'), '380 / 400', 'fleet');
       t.equal(await fleet.locator('.minion-slot-segment').count(), 2, 'continuous arc');
-      t.equal(await fleet.locator('.minion-slot-fill.minion-slot-saturated').count(), 1, 'saturated');
+      t.equal(await fleet.locator('.minion-slot-tile.minion-slot-saturated').count(), 1, 'saturated');
       t.equal(await fleet.locator('.minion-slot-fill').getAttribute('stroke-dasharray'), '76 100', 'fill');
       await fleet.close();
 
       const stale = await slots(context, url, [worker(8, 0), worker(4, 1, {age: 3600})], [7, 12]);
-      t.equal(await center(stale), '12', 'real number shown');
-      t.equal(await caption(stale), 'of 8 slots busy', 'missing worker excluded');
+      t.equal(await value(stale, 'Job slots'), '12 / 8', 'real number shown, missing worker excluded');
       t.equal(await stale.locator('.minion-slot-segment').count(), 8, 'no spare segments');
       t.equal(await stale.locator('.minion-slot-lit').count(), 8, 'clamped');
-      t.equal(await stale.locator('.minion-slot-spare').count(), 0, 'no spare');
+      t.equal(await details(stale), '12 of 8 slots busy, 2 workers on 2 hosts, 1 stale', 'no spare, one stale worker');
       await stale.close();
 
       const burst = await slots(context, url, [worker(4, 1)], [0, 2, 3, 1, 0]);
-      t.equal(await center(burst), 'Idle', 'idle after burst');
-      t.match(await caption(burst), /^peak 3 \/ 4 at \d\d:\d\d$/, 'peak of the burst');
-      t.equal(await burst.locator('.minion-slot-peak').count(), 1, 'peak marker');
+      t.equal(await value(burst, 'Job slots'), '0 / 4', 'idle after burst');
+      t.match(
+        await details(burst),
+        /^0 of 4 slots busy, 1 spare, 1 worker on 1 host, peak 3 at \d\d:\d\d$/,
+        'peak of the burst'
+      );
       await burst.close();
 
       const quiet = await slots(context, url, [worker(4, 1)], [0]);
-      t.equal(await center(quiet), 'Idle', 'idle');
-      t.equal(await caption(quiet), '4 slots', 'capacity');
-      t.equal(await quiet.locator('.minion-slot-peak').count(), 0, 'no peak marker');
+      t.equal(await value(quiet, 'Job slots'), '0 / 4', 'idle');
+      t.equal(await details(quiet), '0 of 4 slots busy, 1 spare, 1 worker on 1 host', 'no peak');
+      const total = name => tile(quiet, name).locator('.minion-activity-total').innerText();
+      t.equal(await total('Running tasks'), '0', 'no tasks running');
+      t.equal(await total('Longest running'), 'Idle', 'nothing running');
       await quiet.close();
-
-      const none = await slots(context, url, [], [0]);
-      t.equal(await center(none), 'No workers', 'no workers');
-      t.equal(await none.locator('.minion-slot-segment').count(), 2, 'empty arc');
-      await none.close();
-    });
-
-    await t.test('Workers', async t => {
-      const rack = page => page.locator('.minion-rack-tile');
-      await page.goto(url);
-      await rack(page).locator('.minion-rack-busy').waitFor();
-      t.equal(await rack(page).locator('.minion-activity-total').innerText(), '2', 'two workers');
-      t.not(await rack(page).locator('.minion-rack-summary').textContent(), '', 'host');
-      t.match(await rack(page).locator('.minion-rack-uptime').innerText(), /^up /, 'uptime');
-      t.equal(await rack(page).locator('.minion-rack-performed').innerText(), '0 jobs performed', 'jobs performed');
-      t.equal(await rack(page).locator('.minion-rack-cell').count(), 6, 'one cell per slot and one without status');
-      t.equal(await rack(page).locator('.minion-rack-busy').count(), 1, 'one busy slot');
-      t.equal(await rack(page).locator('.minion-rack-spare').count(), 1, 'one spare slot');
-      t.equal(await rack(page).locator('.minion-rack-unknown').count(), 1, 'worker without status');
-      await rack(page).locator('.minion-rack-task').getByText('test').waitFor();
-      t.pass('task of the busy slot');
-      await rack(page).locator('.minion-rack-busy').hover();
-      t.match(
-        await page.locator('.minion-chart-tooltip').innerText(),
-        /test\s+job 4, worker 2 on /,
-        'tooltip with task'
-      );
-      await rack(page).locator('.minion-rack-busy').click();
-      await page.waitForURL(/\/jobs\?id=4$/);
-      t.pass('busy slot opens its job');
-
-      const context = page.context();
-      const single = await slots(context, url, [worker(4, 1, {host: 'build-01'})], [0]);
-      t.equal(await rack(single).locator('.minion-rack-cell').count(), 5, 'one cell per slot');
-      t.equal(await rack(single).locator('.minion-activity-total').innerText(), '1', 'one worker');
-      t.equal(await rack(single).locator('.minion-rack-summary').textContent(), 'build-01', 'host');
-      t.equal(await rack(single).locator('.minion-rack-uptime').innerText(), 'up 4 days', 'uptime');
-      t.equal(await rack(single).locator('.minion-rack-performed').innerText(), '7 jobs performed', 'jobs performed');
-      await single.close();
-
-      const hosts = Array.from({length: 20}, (_, i) => worker(4, 1, {age: i === 5 ? 3600 : 0, host: `build-${i % 4}`}));
-      const fleet = await slots(context, url, hosts, [0]);
-      t.equal(await rack(fleet).locator('.minion-rack-summary').textContent(), '4 hosts · 1 stale', 'summary');
-      t.equal(await rack(fleet).locator('.minion-rack-worker').count(), 20, 'panel per worker');
-      t.equal(await rack(fleet).locator('.minion-rack-worker.minion-rack-stale').count(), 1, 'stale worker');
-      t.equal(
-        await rack(fleet).locator('.minion-rack-performed').innerText(),
-        '133 jobs performed',
-        'live workers only'
-      );
-      await fleet.close();
-
-      const large = await slots(
-        context,
-        url,
-        Array.from({length: 1000}, () => worker(4, 1)),
-        [0]
-      );
-      t.equal(await rack(large).locator('.minion-rack-dense .minion-rack-cell').count(), 1000, 'one cell per worker');
-      await large.close();
 
       const live = await slots(context, url, [worker(4, 1)], [0, 1, 2, 2, 2]);
       t.equal(live.workerRequests, 3, 'refreshed only while active jobs change');
       await live.close();
+
+      const none = await slots(context, url, [], [0]);
+      t.equal(await value(none, 'Job slots'), 'None', 'no workers');
+      t.equal(await none.locator('.minion-slot-segment').count(), 2, 'empty arc');
+      await none.close();
+    });
+
+    await t.test('Running tasks', async t => {
+      const tasks = page => tile(page, 'Running tasks');
+      const longest = page => tile(page, 'Longest running');
+      const names = page => tasks(page).locator('.minion-tasks-name').allInnerTexts();
+      const counts = page => tasks(page).locator('.minion-tasks-value').allInnerTexts();
+
+      await page.goto(url);
+      await tasks(page).locator('.minion-tasks-row').first().waitFor();
+      t.equal(await tasks(page).locator('.minion-activity-total').innerText(), '1', 'one task running');
+      t.same(await names(page), ['test'], 'task of the running job');
+      t.same(await counts(page), ['1'], 'one job');
+      t.match(await longest(page).locator('.minion-activity-total').innerText(), /^\d+(s|m \d+s)$/, 'run time');
+      const oneRow = (await tasks(page).boundingBox()).height;
+      await longest(page).locator('.minion-tasks-row').click();
+      await page.waitForURL(/\/jobs\?id=4$/);
+      t.pass('row opens its job');
+      await page.goto(url);
+      await tasks(page).locator('.minion-tasks-row').click();
+      await page.waitForURL(/\/jobs\?state=active&task=test$/);
+      t.pass('row opens the running jobs of the task');
+
+      // Running jobs of mocked workers, every requested job id is recorded
+      const context = page.context();
+      const running = async jobs => {
+        const mocked = await context.newPage();
+        await mocked.clock.install();
+        mocked.requested = [];
+        const busy = jobs.map(job => job.id);
+        await mocked.route(/\/api\/workers/, route =>
+          route.fulfill({json: {total: 1, workers: [worker(busy.length, 0, {busy})]}})
+        );
+        await mocked.route(/\/api\/jobs\?/, route => {
+          const ids = new URL(route.request().url()).searchParams.getAll('id').map(Number);
+          mocked.requested.push(ids);
+          route.fulfill({json: {jobs: jobs.filter(job => ids.includes(job.id)), total: ids.length}});
+        });
+        await mocked.goto(url);
+        await tasks(mocked).locator('.minion-tasks-row').first().waitFor();
+        return mocked;
+      };
+      const ago = seconds => new Date(Date.now() - seconds * 1000).toISOString();
+      const job = (id, task, seconds) => ({id, started: ago(seconds), task});
+      const long = `epsilon_${'cleanup_of_stale_locks_'.repeat(4)}`;
+
+      const many = await running([
+        job(1, 'alpha', 5),
+        job(2, 'alpha', 125),
+        job(3, 'alpha', 7),
+        job(4, 'beta', 8),
+        job(5, 'beta', 9),
+        job(6, 'delta', 10),
+        job(7, long, 11),
+        job(8, 'gamma', 12),
+        job(9, 'zeta', 13)
+      ]);
+      t.equal(await tasks(many).locator('.minion-activity-total').innerText(), '6', 'six tasks');
+      t.same(await names(many), ['alpha', 'beta', 'delta', long, '2 other tasks'], 'busiest first');
+      t.same(await counts(many), ['3', '2', '1', '1', '2'], 'jobs per task');
+      t.equal(await tasks(many).locator('.minion-tasks-other .minion-tasks-track').count(), 0, 'no bar for the rest');
+
+      // Long task names are clipped inside their column, so the bars of all rows still line up
+      const clipped = await tasks(many)
+        .locator('.minion-tasks-name', {hasText: long})
+        .evaluate(name => name.scrollWidth > name.clientWidth);
+      t.ok(clipped, 'long task name clipped');
+      const starts = await tasks(many)
+        .locator('.minion-tasks-track')
+        .evaluateAll(tracks => tracks.map(track => track.getBoundingClientRect().left));
+      t.equal(new Set(starts).size, 1, 'bars of all rows line up');
+      t.equal(await longest(many).locator('.minion-tasks-row').count(), 5, 'five longest jobs');
+      t.equal((await tasks(many).boundingBox()).height, oneRow, 'same height for one and five rows');
+      t.equal(await longest(many).locator('.minion-activity-total').innerText(), '2m 5s', 'longest run time');
+      await many.clock.runFor(1000);
+      t.equal(await longest(many).locator('.minion-activity-total').innerText(), '2m 6s', 'ticks');
+      await Promise.all([many.waitForRequest(/\/api\/workers/), many.clock.runFor(60000)]);
+      await many.waitForTimeout(100);
+      t.same(
+        many.requested.flat().sort((a, b) => a - b),
+        [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        'every job fetched once'
+      );
+      await many.close();
+
+      const fleet = await running(Array.from({length: 250}, (_, i) => job(i + 1, 'bulk', i)));
+      await tasks(fleet).getByText('250').waitFor();
+      t.same(
+        fleet.requested.map(ids => ids.length),
+        [100, 100, 50],
+        'job ids requested in chunks'
+      );
+      await fleet.close();
     });
 
     await t.test('Throughput', async t => {
@@ -262,8 +322,6 @@ t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
       t.equal(await throughput(busy).locator('.minion-throughput-rate-out').textContent(), '9.0/s', 'jobs done');
       const busyHeader = (await throughput(busy).locator('.minion-activity-header').boundingBox()).height;
       t.equal(busyHeader, idleHeader, 'same header height while idle');
-      t.not(await busy.locator('.minion-throughput-growing').getAttribute('d'), '', 'backlog is growing');
-      t.equal(await busy.locator('.minion-throughput-draining').getAttribute('d'), '', 'and not draining');
       await busy.close();
 
       const slow = await simulate(

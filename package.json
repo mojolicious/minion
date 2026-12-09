@@ -16,6 +16,7 @@
     "@vitejs/plugin-vue": "^6.0.11",
     "bootstrap": "^5.3.9",
     "dayjs": "^1.11.23",
+    "dseg": "^0.46.0",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-import-x": "^4.18.1",

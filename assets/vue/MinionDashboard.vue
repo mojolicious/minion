@@ -3,10 +3,11 @@
     <NumberTile v-for="tile in tiles" :key="tile.label" :label="tile.label" :value="tile.value" />
     <SlotGauge :workers="workers" />
     <NextScheduleTile />
-    <!-- Live charts with the same five minute window side by side, the fleet next to the last day below -->
+    <!-- The last five minutes, then the work in progress, then the last day -->
     <ThroughputTile />
     <BacklogTile :backlog="backlog" />
-    <WorkerRack :workers="workers" />
+    <RunningTasksTile :jobs="running" />
+    <LongestRunningTile :jobs="running" />
     <HistoryTile />
   </div>
 </template>
@@ -14,24 +15,41 @@
 <script>
 import BacklogTile from './components/BacklogTile.vue';
 import HistoryTile from './components/HistoryTile.vue';
+import LongestRunningTile from './components/LongestRunningTile.vue';
 import NextScheduleTile from './components/NextScheduleTile.vue';
 import NumberTile from './components/NumberTile.vue';
+import RunningTasksTile from './components/RunningTasksTile.vue';
 import SlotGauge from './components/SlotGauge.vue';
 import ThroughputTile from './components/ThroughputTile.vue';
-import WorkerRack from './components/WorkerRack.vue';
 import {getData} from './helpers/api.js';
 import store from './store.js';
 
+// Job ids per request, so even large fleets stay well below the request line limit
+const CHUNK = 100;
+
 export default {
   name: 'MinionDashboard',
-  components: {BacklogTile, HistoryTile, NextScheduleTile, NumberTile, SlotGauge, ThroughputTile, WorkerRack},
+  components: {
+    BacklogTile,
+    HistoryTile,
+    LongestRunningTile,
+    NextScheduleTile,
+    NumberTile,
+    RunningTasksTile,
+    SlotGauge,
+    ThroughputTile
+  },
   data() {
-    return {rawWorkers: [], store};
+    return {jobs: {}, rawWorkers: [], store};
   },
   computed: {
     backlog() {
       const stats = this.store.stats;
       return stats.active_jobs + stats.inactive_jobs - stats.delayed_jobs;
+    },
+    // Jobs the workers report as running, for the task tiles
+    running() {
+      return this.rawWorkers.flatMap(worker => worker.jobs).flatMap(id => this.jobs[id] ?? []);
     },
     tiles() {
       const {stats} = this.store;
@@ -47,6 +65,8 @@ export default {
     }
   },
   watch: {
+    rawWorkers: 'loadJobs',
+
     // Refresh while jobs start and finish, slower for big fleets to keep the responses small
     'store.statsTime'(time) {
       const {active_jobs: active, workers} = this.store.stats;
@@ -71,6 +91,23 @@ export default {
     clearInterval(this.timer);
   },
   methods: {
+    // Task and start of a job never change, so every running job is only fetched once and forgotten when it is done
+    async loadJobs() {
+      const ids = this.rawWorkers.flatMap(worker => worker.jobs);
+      const jobs = Object.fromEntries(ids.flatMap(id => (this.jobs[id] ? [[id, this.jobs[id]]] : [])));
+      const missing = ids.filter(id => jobs[id] === undefined);
+      try {
+        for (let i = 0; i < missing.length; i += CHUNK) {
+          const chunk = missing.slice(i, i + CHUNK);
+          for (const {id, started, task} of (await getData('jobs', {id: chunk, limit: chunk.length})).jobs) {
+            jobs[id] = {id, started, task};
+          }
+        }
+      } catch (error) {
+        console.warn(error);
+      }
+      this.jobs = jobs;
+    },
     async loadWorkers() {
       const {active_jobs: active, workers} = this.store.stats;
       this.fetched = {active, time: Date.now(), workers};
@@ -87,24 +124,48 @@ export default {
 
 <style>
 .minion-dashboard {
+  --minion-chart-1: #11766d;
+  --minion-chart-2: #3c65ae;
+  --minion-fg: #43576b;
+  --minion-fg-muted: #5d6e7c;
   display: grid;
   gap: 1rem;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+[data-bs-theme='dark'] .minion-dashboard {
+  --minion-chart-1: #5bc4af;
+  --minion-chart-2: #84adf4;
+  --minion-fg: #bac9d6;
+  --minion-fg-muted: #94a5b4;
+}
 .minion-tile {
-  background: var(--minion-canvas);
-  border: 1px solid var(--minion-border);
-  border-radius: 6px;
-  box-shadow: 0 1px 2px rgba(var(--minion-shadow-rgb), 0.04);
-  color: var(--minion-fg-emphasis);
+  --minion-tile-hue: var(--minion-chart-2);
+  --minion-tile-text: color-mix(in srgb, var(--minion-fg) 82%, var(--minion-tile-hue));
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--minion-tile-hue) 7%, transparent), transparent),
+    color-mix(in srgb, var(--minion-canvas) 75%, transparent);
+  border: 1px solid var(--minion-border-muted);
+  border-radius: 0.5rem;
+  color: var(--minion-tile-text);
   min-width: 0;
-  padding: 1rem;
+  padding: clamp(0.9rem, 1.5vw, 1.25rem);
+}
+.minion-slot-tile.minion-slot-warning {
+  --minion-tile-hue: var(--minion-chart-7);
+}
+.minion-slot-tile.minion-slot-saturated {
+  --minion-tile-hue: var(--minion-chart-5);
 }
 .minion-tile-label {
   color: var(--minion-fg-muted);
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-transform: uppercase;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.minion-tile-value,
+.minion-activity-total {
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  letter-spacing: -0.04em;
 }
 .minion-number-tile {
   display: flex;
@@ -114,8 +175,7 @@ export default {
   min-height: 122px;
 }
 .minion-tile-value {
-  font-size: 2rem;
-  font-weight: 600;
+  font-size: 2.5rem;
   line-height: 1;
   overflow-wrap: anywhere;
 }
@@ -128,13 +188,14 @@ export default {
   position: relative;
 }
 .minion-activity-header {
-  align-items: start;
+  align-items: baseline;
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
   justify-content: space-between;
 }
 .minion-activity-total {
-  font-size: 1.8rem;
-  font-weight: 600;
+  font-size: 2rem;
   line-height: 1.1;
   margin-top: 0.25rem;
 }
@@ -162,26 +223,23 @@ export default {
 .minion-activity-empty {
   fill: var(--minion-border-muted);
 }
-.minion-activity-finished {
-  fill: color-mix(in srgb, var(--minion-chart-1) 65%, transparent);
-}
-.minion-activity-failed {
-  fill: color-mix(in srgb, var(--minion-chart-5) 65%, transparent);
+.minion-activity-bar {
+  fill: color-mix(in srgb, var(--minion-tile-hue) 80%, transparent);
 }
 .minion-history-bar:focus {
   outline: none;
 }
-.minion-history-bar:focus .minion-activity-finished {
+.minion-history-bar:focus .minion-activity-bar {
   stroke: var(--minion-fg-emphasis);
   stroke-width: 1;
 }
-/* Chart colors are the same everywhere: chart-2 blue for work in the queue and in progress, 18% for areas, 2px lines */
+/* Charts are drawn in the hue of their tile, flat translucent areas under 2px lines */
 .minion-backlog-area {
-  fill: color-mix(in srgb, var(--minion-chart-2) 18%, transparent);
+  fill: color-mix(in srgb, var(--minion-tile-hue) 25%, transparent);
 }
 .minion-backlog-line {
   fill: none;
-  stroke: var(--minion-chart-2);
+  stroke: var(--minion-tile-hue);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
@@ -199,6 +257,71 @@ export default {
 }
 .minion-activity-axis span:last-child {
   transform: translateX(-100%);
+}
+/* The last day gets the full width, so the hours have room */
+.minion-activity-tile.minion-history-tile {
+  grid-column: 1 / -1;
+}
+/* Ranked bars of the task tiles, every row is a link into the job list, room for all five rows (ROWS in the tiles) is
+   always reserved, so the tiles do not change their height while jobs start and finish */
+.minion-tasks-rows {
+  display: grid;
+  gap: 0.55rem 0.75rem;
+  grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) 3.5rem;
+  grid-template-rows: repeat(5, 1rem);
+}
+.minion-tasks-row {
+  align-items: center;
+  color: inherit;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  text-decoration: none;
+}
+.minion-tasks-row:hover .minion-tasks-name {
+  color: var(--minion-fg-emphasis);
+  text-decoration: underline;
+}
+/* Task names are identifiers, plain monospace like in the job lists, and long ones fade out at the edge of their column
+   instead of being cut off with an ellipsis, like in the old worker rack */
+.minion-tasks-name {
+  color: var(--minion-fg);
+  font-family: var(--bs-font-monospace);
+  font-size: 0.72rem;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.minion-tasks-other .minion-tasks-name {
+  color: var(--minion-fg-muted);
+  font-family: inherit;
+  font-size: 0.75rem;
+}
+.minion-tasks-value {
+  color: var(--minion-fg-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.minion-tasks-track {
+  background: color-mix(in srgb, var(--minion-tile-hue) 12%, transparent);
+  border-radius: 2px;
+  display: block;
+  height: 10px;
+}
+.minion-tasks-bar {
+  background: color-mix(in srgb, var(--minion-tile-hue) 45%, transparent);
+  border-radius: 2px;
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  transition: width 0.6s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .minion-tasks-bar {
+    transition: none;
+  }
 }
 
 @media (max-width: 991.98px) {

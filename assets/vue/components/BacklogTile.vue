@@ -1,5 +1,5 @@
 <template>
-  <article class="minion-tile minion-activity-tile">
+  <article class="minion-tile minion-activity-tile minion-backlog-tile">
     <div class="minion-activity-header">
       <div>
         <div class="minion-tile-label">Backlog</div>

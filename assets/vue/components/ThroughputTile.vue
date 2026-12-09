@@ -12,11 +12,15 @@
         </div>
         <div v-else class="minion-throughput-totals">
           <div>
-            <div class="minion-activity-total minion-throughput-rate-in">{{ format(current.in) }}</div>
+            <div class="minion-activity-total minion-throughput-rate-in">
+              {{ number(current.in) }}<span class="minion-throughput-unit">{{ unit() }}</span>
+            </div>
             <div class="minion-throughput-caption-in">in</div>
           </div>
           <div>
-            <div class="minion-activity-total minion-throughput-rate-out">{{ format(current.out) }}</div>
+            <div class="minion-activity-total minion-throughput-rate-out">
+              {{ number(current.out) }}<span class="minion-throughput-unit">{{ unit() }}</span>
+            </div>
             <div class="minion-throughput-caption-out">out</div>
           </div>
         </div>
@@ -33,8 +37,6 @@
     >
       <line class="minion-activity-baseline" x1="0" y1="68" x2="240" y2="68"></line>
       <template v-if="!idle">
-        <path class="minion-throughput-growing" :d="chart.growing"></path>
-        <path class="minion-throughput-draining" :d="chart.draining"></path>
         <path class="minion-throughput-line minion-throughput-in" :d="chart.in"></path>
         <path class="minion-throughput-line minion-throughput-out" :d="chart.out"></path>
       </template>
@@ -64,17 +66,7 @@ export default {
       const x = i => 240 - (samples.length - 1 - i) * step;
       const y = value => 68 - (value / max) * 64;
       const line = key => samples.map((sample, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(sample[key])}`).join(' ');
-
-      // Shaded area between the lines, amber while the backlog grows and green while it drains
-      const growing = [];
-      const draining = [];
-      for (let i = 1; i < samples.length; i++) {
-        const [a, b] = [samples[i - 1], samples[i]];
-        const area = `M${x(i - 1)},${y(a.in)} L${x(i)},${y(b.in)} L${x(i)},${y(b.out)} L${x(i - 1)},${y(a.out)} Z`;
-        (a.in + b.in > a.out + b.out ? growing : draining).push(area);
-      }
-
-      return {draining: draining.join(' '), growing: growing.join(' '), in: line('in'), out: line('out')};
+      return {in: line('in'), out: line('out')};
     },
     current() {
       return this.samples[this.samples.length - 1] ?? {in: 0, out: 0};
@@ -107,10 +99,15 @@ export default {
   },
   methods: {
     format(rate) {
+      return `${this.number(rate)}${this.unit()}`;
+    },
+    number(rate) {
       const value = this.perMinute ? rate * 60 : rate;
-      const unit = this.perMinute ? '/min' : '/s';
       const digits = value === 0 || value >= 10 ? 0 : 1;
-      return `${value.toLocaleString(undefined, {maximumFractionDigits: digits, minimumFractionDigits: digits})}${unit}`;
+      return value.toLocaleString(undefined, {maximumFractionDigits: digits, minimumFractionDigits: digits});
+    },
+    unit() {
+      return this.perMinute ? '/min' : '/s';
     },
     sample() {
       const {stats, statsTime} = this.store;
@@ -137,22 +134,36 @@ export default {
 </script>
 
 <style>
-/* In and out side by side, the colored captions double as the key for the lines */
 .minion-throughput-totals {
   display: flex;
   font-variant-numeric: tabular-nums;
   gap: 1.75rem;
 }
+/* The unit is smaller and muted like the capacity of the job slots, a full size slash outweighs the digits */
+.minion-throughput-unit {
+  color: var(--minion-fg-muted);
+  font-size: 1.25rem;
+  letter-spacing: 0;
+  margin-left: 0.15rem;
+}
 .minion-throughput-caption-in,
 .minion-throughput-caption-out {
+  color: var(--minion-fg-muted);
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 500;
 }
-.minion-throughput-caption-in {
-  color: var(--minion-chart-2);
+.minion-throughput-caption-in::before,
+.minion-throughput-caption-out::before {
+  border-top: 2px solid var(--minion-tile-hue);
+  content: '';
+  display: inline-block;
+  margin-right: 0.3rem;
+  vertical-align: middle;
+  width: 0.9rem;
 }
-.minion-throughput-caption-out {
-  color: var(--minion-chart-1);
+.minion-throughput-caption-out::before {
+  border-color: var(--minion-chart-1);
+  border-top-style: dashed;
 }
 .minion-throughput-line {
   fill: none;
@@ -161,16 +172,11 @@ export default {
   vector-effect: non-scaling-stroke;
 }
 .minion-throughput-in {
-  stroke: var(--minion-chart-2);
+  stroke: var(--minion-tile-hue);
 }
 .minion-throughput-out {
   stroke: var(--minion-chart-1);
-}
-.minion-throughput-growing {
-  fill: color-mix(in srgb, var(--minion-chart-7) 18%, transparent);
-}
-.minion-throughput-draining {
-  fill: color-mix(in srgb, var(--minion-chart-1) 18%, transparent);
+  stroke-dasharray: 4 3;
 }
 @media (prefers-reduced-motion: reduce) {
   .minion-throughput-line {

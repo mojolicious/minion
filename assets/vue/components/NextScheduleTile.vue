@@ -1,15 +1,17 @@
 <template>
-  <article class="minion-tile minion-number-tile minion-schedule-tile">
-    <div class="minion-activity-header">
-      <div class="minion-tile-label">Next schedule</div>
-      <span v-if="next" class="minion-schedule-name">{{ next.name }}</span>
+  <!-- A digital clock counting down to the next run, the schedule is in the tooltip -->
+  <article class="minion-tile minion-number-tile minion-schedule-tile" :title="details">
+    <div class="minion-tile-label">Next schedule</div>
+    <div v-if="next" class="minion-tile-value minion-schedule-clock">
+      <span class="minion-schedule-lit">{{ countdown }}</span>
     </div>
-    <div class="minion-tile-value">{{ next ? countdown : 'None' }}</div>
+    <div v-else class="minion-tile-value">None</div>
   </article>
 </template>
 
 <script>
 import {getData} from '../helpers/api.js';
+import dayjs from 'dayjs';
 
 export default {
   name: 'NextScheduleTile',
@@ -17,17 +19,20 @@ export default {
     return {now: Date.now(), schedules: []};
   },
   computed: {
+    // Fits the fixed 88:88:88 display, longer waits are shown in days
     countdown() {
       const seconds = Math.max(Math.ceil((this.next.time - this.now) / 1000), 0);
       const pad = value => String(value).padStart(2, '0');
-      const [days, hours, minutes] = [
-        Math.floor(seconds / 86400),
-        Math.floor(seconds / 3600) % 24,
-        Math.floor(seconds / 60) % 60
-      ];
-      if (days > 0) return `${days}d ${hours}h`;
+      const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60];
+      if (hours > 99) return `${Math.floor(hours / 24)}d`;
       if (hours > 0) return `${hours}:${pad(minutes)}:${pad(seconds % 60)}`;
       return `${pad(minutes)}:${pad(seconds % 60)}`;
+    },
+    // The display only shows whole days for long waits, so those get the date
+    details() {
+      if (this.next === null) return 'No schedules';
+      const time = dayjs(this.next.time);
+      return `${this.next.name} at ${time.format(time.diff(this.now, 'hour') < 24 ? 'HH:mm' : 'MMM D, HH:mm')}`;
     },
     next() {
       const active = this.schedules.filter(schedule => !schedule.paused);
@@ -64,12 +69,29 @@ export default {
 </script>
 
 <style>
-.minion-schedule-tile .minion-tile-value {
-  font-variant-numeric: tabular-nums;
+@font-face {
+  font-display: block;
+  font-family: 'DSEG7 Classic';
+  src: url('dseg/fonts/DSEG7-Classic/DSEG7Classic-Regular.woff2') format('woff2');
 }
-.minion-schedule-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Every digit position is always there, the unused ones stay unlit like on a real display, so the clock looks the
+   same for any wait and never changes its width */
+.minion-schedule-tile .minion-schedule-clock {
+  align-self: start;
+  font-family: 'DSEG7 Classic', monospace;
+  font-size: 1.9rem;
+  letter-spacing: 0.02em;
+  position: relative;
+  /* The segment digits have no descent, this lifts them onto the baseline of the other numbers */
+  top: -0.2rem;
+}
+.minion-schedule-clock::before {
+  content: '88:88:88';
+  opacity: 0.07;
+}
+.minion-schedule-lit {
+  position: absolute;
+  right: 0;
+  top: 0;
 }
 </style>

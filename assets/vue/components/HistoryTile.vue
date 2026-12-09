@@ -1,5 +1,5 @@
 <template>
-  <article class="minion-tile minion-activity-tile">
+  <article class="minion-tile minion-activity-tile minion-history-tile">
     <div class="minion-activity-header">
       <div>
         <div class="minion-tile-label">History</div>
@@ -28,8 +28,8 @@
         @pointerleave="tooltip = null"
         @pointermove="showTooltip(bar, $event)"
       >
-        <rect class="minion-activity-hitbox" :x="bar.x" y="0" :width="bar.width" height="68"></rect>
-        <!-- Finished and failed jobs stacked into one bar, only the top of the whole bar is rounded -->
+        <rect class="minion-activity-hitbox" :x="bar.slotX" y="0" :width="bar.slot" height="68"></rect>
+        <!-- Finished and failed jobs in one bar, admins handle failures elsewhere, the tooltip still counts them -->
         <rect
           v-if="bar.finished + bar.failed === 0"
           class="minion-activity-empty"
@@ -39,19 +39,7 @@
           :height="bar.height"
           rx="1.5"
         ></rect>
-        <template v-else>
-          <path
-            class="minion-activity-finished"
-            :d="
-              segment(bar.x, 68 - bar.height + bar.failedHeight, bar.width, bar.height - bar.failedHeight, !bar.failed)
-            "
-          ></path>
-          <path
-            v-if="bar.failed"
-            class="minion-activity-failed"
-            :d="segment(bar.x, 68 - bar.height, bar.width, bar.failedHeight, true)"
-          ></path>
-        </template>
+        <path v-else class="minion-activity-bar" :d="segment(bar.x, 68 - bar.height, bar.width, bar.height)"></path>
       </g>
     </svg>
     <ChartTooltip v-if="tooltip" :x="tooltip.x" :y="tooltip.y" :title="tooltip.title" :subtitle="tooltip.subtitle" />
@@ -76,26 +64,35 @@ export default {
     bars() {
       const count = this.daily.length;
       const max = Math.max(...this.daily.map(hour => hour.finished_jobs + hour.failed_jobs), 0);
-      const width = (240 - 2 * (count - 1)) / count;
+
+      // The chart spans the whole dashboard, so bars only take part of their hour to not look stretched
+      const slot = 240 / count;
+      const width = slot * 0.55;
       return this.daily.map((hour, i) => {
         const jobs = hour.finished_jobs + hour.failed_jobs;
         const height = max === 0 ? 2 : Math.max((jobs / max) * 64, 2);
         return {
           epoch: hour.epoch,
           failed: hour.failed_jobs,
-          failedHeight: jobs === 0 ? 0 : (hour.failed_jobs / jobs) * height,
           finished: hour.finished_jobs,
           height,
           hour: dayjs.unix(hour.epoch).format('HH:00'),
+          slot,
+          slotX: i * slot,
           width,
-          x: i * (width + 2)
+          x: i * slot + (slot - width) / 2
         };
       });
     },
+    // Under their bars, the outer labels end with the outer bars
     labels() {
       const last = this.bars.length - 1;
+      const percent = x => (x / 240) * 100;
       return this.bars
-        .map((bar, i) => ({...bar, position: (i / last) * 100}))
+        .map((bar, i) => ({
+          ...bar,
+          position: percent(i === 0 ? bar.x : i === last ? bar.x + bar.width : bar.x + bar.width / 2)
+        }))
         .filter((bar, i) => i % 6 === 0 || i === last);
     },
     total() {
@@ -109,9 +106,9 @@ export default {
     clearTimeout(this.timer);
   },
   methods: {
-    // Rectangle with optionally rounded top corners
-    segment(x, y, width, height, round) {
-      const r = round ? Math.min(1.5, height, width / 2) : 0;
+    // Rectangle with rounded top corners
+    segment(x, y, width, height) {
+      const r = Math.min(1.5, height, width / 2);
       return `M${x},${y + height} V${y + r} Q${x},${y} ${x + r},${y} H${x + width - r} Q${x + width},${y} ${x + width},${y + r} V${y + height} Z`;
     },
     showTooltip(bar, event) {
