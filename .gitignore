@@ -14,3 +14,4 @@
 /META.*
 /MYMETA.*
 node_modules
+/local
