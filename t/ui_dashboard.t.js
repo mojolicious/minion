@@ -293,12 +293,13 @@ t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
 
       // Jobs that stop running fill the free rows, faded and without the glint
       const done = (id, task, seconds, state, after) => ({...job(id, task, seconds), finished: ago(after), state});
-      const few = await running([
+      const fewJobs = [
         job(1, 'alpha', 30),
         done(2, 'beta', 95, 'finished', 5),
         done(3, 'alpha', 60, 'failed', 20),
         done(4, 'gamma', 40, 'inactive', 10)
-      ]);
+      ];
+      const few = await running(fewJobs);
       few.busy = [1];
       await Promise.all([few.waitForRequest(/\/api\/workers/), few.clock.runFor(60000)]);
       await longest(few).locator('.minion-tasks-recent').first().waitFor();
@@ -339,6 +340,21 @@ t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
         ],
         'finished jobs fetched once more'
       );
+
+      // A busy task finishing many jobs does not push the other finished tasks out
+      const busy = [5, 6, 7, 8, 9, 10];
+      fewJobs.push(...busy.map(id => done(id, 'alpha', 10, 'finished', 1)));
+      for (const ids of [[1, ...busy], [1]]) {
+        few.busy = ids;
+        await Promise.all([few.waitForRequest(/\/api\/workers/), few.clock.runFor(60000)]);
+        await few.waitForTimeout(100);
+      }
+      t.same(
+        await recentRows(longest(few)).locator('.minion-tasks-name').allInnerTexts(),
+        ['alpha', 'alpha', 'alpha', 'alpha'],
+        'longest running shows the last jobs'
+      );
+      t.same(await names(few), ['alpha', 'beta'], 'running tasks still shows the other task');
       await few.close();
 
       const fleet = await running(Array.from({length: 250}, (_, i) => job(i + 1, 'bulk', i)));

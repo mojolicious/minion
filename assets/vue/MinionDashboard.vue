@@ -6,7 +6,7 @@
     <!-- The last five minutes, then the work in progress, then the last day -->
     <ThroughputTile />
     <BacklogTile :backlog="backlog" />
-    <RunningTasksTile :jobs="running" :recent="recent" />
+    <RunningTasksTile :jobs="running" :recent="recentTasks" />
     <LongestRunningTile :jobs="running" :recent="recent" />
     <HistoryTile />
   </div>
@@ -27,7 +27,7 @@ import store from './store.js';
 // Job ids per request, so even large fleets stay well below the request line limit
 const CHUNK = 100;
 
-// Finished jobs remembered to fill the task tiles, as many as they have rows
+// Finished jobs and tasks remembered to fill the task tiles, as many as they have rows
 const RECENT = 5;
 
 export default {
@@ -43,7 +43,7 @@ export default {
     ThroughputTile
   },
   data() {
-    return {jobs: {}, rawWorkers: [], recent: [], store};
+    return {jobs: {}, rawWorkers: [], recent: [], recentTasks: [], store};
   },
   computed: {
     backlog() {
@@ -117,7 +117,10 @@ export default {
       }
       this.jobs = jobs;
       recent.sort((a, b) => Date.parse(b.finished) - Date.parse(a.finished));
-      if (recent.length > 0) this.recent = [...recent, ...this.recent].slice(0, RECENT);
+      if (recent.length === 0) return;
+      this.recent = [...recent, ...this.recent].slice(0, RECENT);
+      // Tasks separately, so one busy task with many jobs does not push all the others out
+      this.recentTasks = [...new Set([...recent.map(job => job.task), ...this.recentTasks])].slice(0, RECENT);
     },
     async loadWorkers() {
       const {active_jobs: active, workers} = this.store.stats;

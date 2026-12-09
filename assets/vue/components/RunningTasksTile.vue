@@ -59,7 +59,7 @@ export default {
       const {tasks} = this;
       if (tasks.length <= ROWS) {
         const running = new Set(tasks.map(row => row.task));
-        const done = [...new Set(this.recent.map(job => job.task))].filter(task => !running.has(task));
+        const done = this.recent.filter(task => !running.has(task));
         return [...tasks, ...done.slice(0, ROWS - tasks.length).map((task, i) => ({recent: i + 1, task}))];
       }
       const rest = tasks.slice(ROWS - 1);
