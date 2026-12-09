@@ -70,14 +70,16 @@ export default {
   watch: {
     rawWorkers: 'loadJobs',
 
-    // Refresh while jobs start and finish, slower for big fleets to keep the responses small
+    // Refresh while jobs start and finish, slower for big fleets to keep the responses small, finished jobs count too
+    // since a job can end just as another one starts
     'store.statsTime'(time) {
-      const {active_jobs: active, workers} = this.store.stats;
+      const {active_jobs: active, failed_jobs: failed, finished_jobs: finished, workers} = this.store.stats;
+      const ended = failed + finished;
       const last = this.fetched;
-      if (last === null || (active === last.active && workers === last.workers)) return;
+      if (last === null || (active === last.active && ended === last.ended && workers === last.workers)) return;
 
       // Stats were not loaded yet when the workers were fetched
-      if (last.workers === undefined) return (this.fetched = {...last, active, workers});
+      if (last.workers === undefined) return (this.fetched = {...last, active, ended, workers});
       if (time - last.time >= (this.rawWorkers.length > 100 ? 15000 : 3000)) this.loadWorkers();
     }
   },
@@ -123,8 +125,8 @@ export default {
       this.recentTasks = [...new Set([...recent.map(job => job.task), ...this.recentTasks])].slice(0, RECENT);
     },
     async loadWorkers() {
-      const {active_jobs: active, workers} = this.store.stats;
-      this.fetched = {active, time: Date.now(), workers};
+      const {active_jobs: active, failed_jobs: failed, finished_jobs: finished, workers} = this.store.stats;
+      this.fetched = {active, ended: failed + finished, time: Date.now(), workers};
       try {
         // shortcut: only the newest 1000 workers, page through them if someone runs more
         this.rawWorkers = (await getData('workers', {limit: 1000})).workers;

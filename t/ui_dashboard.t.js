@@ -27,7 +27,7 @@ async function simulate(context, url, steps, polls) {
 const throughput = page => tile(page, 'Throughput');
 
 // Dashboard with mocked workers, every poll reports the next number of active jobs
-async function slots(context, url, workers, active) {
+async function slots(context, url, workers, active, finished = [0]) {
   const page = await context.newPage();
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 60000);
@@ -38,8 +38,9 @@ async function slots(context, url, workers, active) {
     route.fulfill({json: {total: workers.length, workers}});
   });
   await page.route(/\/api\/stats/, route => {
-    const json = {active_jobs: active[Math.min(poll++, active.length - 1)], enqueued_jobs: 0, inactive_jobs: 0};
-    route.fulfill({json: {...json, delayed_jobs: 0, failed_jobs: 0, finished_jobs: 0, uptime: 0, workers: 1}});
+    const json = {active_jobs: active[Math.min(poll, active.length - 1)], enqueued_jobs: 0, inactive_jobs: 0};
+    json.finished_jobs = finished[Math.min(poll++, finished.length - 1)];
+    route.fulfill({json: {...json, delayed_jobs: 0, failed_jobs: 0, uptime: 0, workers: 1}});
   });
   await Promise.all([page.waitForResponse(/\/api\/stats/), page.goto(url)]);
   for (let i = 1; i < active.length; i++) {
@@ -200,6 +201,10 @@ t.test('Minion admin UI - dashboard', skipUnlessOnline, async t => {
       const live = await slots(context, url, [worker(4, 1)], [0, 1, 2, 2, 2]);
       t.equal(live.workerRequests, 3, 'refreshed only while active jobs change');
       await live.close();
+
+      const swapped = await slots(context, url, [worker(4, 1)], [1, 1, 1, 1], [0, 0, 1, 1]);
+      t.equal(swapped.workerRequests, 2, 'refreshed when a job ends just as another one starts');
+      await swapped.close();
 
       const none = await slots(context, url, [], [0]);
       t.equal(await value(none, 'Job slots'), 'None', 'no workers');
