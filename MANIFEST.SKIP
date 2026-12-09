@@ -1,4 +1,4 @@
-^\.(?!perltidyrc|prettierrc)
+^\.(?!perltidyrc)
 .*\.old$
 \.tar\.gz$
 ^Makefile$
@@ -7,3 +7,9 @@
 ^pm_to_blib
 \B\.DS_Store
 ^node_modules
+^vite\.config\.js$
+^eslint\.config\.js$
+^package(-lock)?\.json$
+\.t\.js$
+^t/lib/ui\.js$
+^t/wrappers/
