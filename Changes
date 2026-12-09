@@ -1,7 +1,9 @@
 
-13.02  UNRELEASED
+13.02  2026-12-09
   - Added recently finished jobs and an activity glint to the running tasks and longest running jobs on the dashboard of
     Mojolicious::Plugin::Minion::Admin.
+  - Fixed jobs that ended just as another one started staying in the running tasks and longest running jobs on the
+    dashboard of Mojolicious::Plugin::Minion::Admin.
   - Fixed dispatch_schedules in Minion::Backend::Pg to scope its advisory lock to the current schema, so Minion
     instances in different schemas of the same database no longer block each other.
 
