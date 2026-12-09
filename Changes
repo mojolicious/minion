@@ -1,5 +1,9 @@
 
 13.01  UNRELEASED
+  - Added running tasks and longest running jobs to the dashboard of Mojolicious::Plugin::Minion::Admin, replacing
+    the worker rack.
+  - Improved the dashboard of Mojolicious::Plugin::Minion::Admin with a glass design and a digital clock for the next
+    schedule countdown.
 
 13.0  2026-12-04
   - Added dark mode to Mojolicious::Plugin::Minion::Admin.
