@@ -106,8 +106,10 @@ sub list_jobs {
   # with all its columns before the limit applies
   my $where = q{(id < $1 OR $1 IS NULL) AND (id = ANY ($2) OR $2 IS NULL) AND (notes \? ANY ($3) OR $3 IS NULL)
     AND (queue = ANY ($4) OR $4 IS null) AND (state = ANY ($5) OR $5 IS NULL) AND (task = ANY ($6) OR $6 IS NULL)
+    AND ((delayed > NOW()) = $7 OR $7 IS NULL)
     AND (state != 'inactive' OR expires IS null OR expires > NOW())};
   my @values = @$options{qw(before ids notes queues states tasks)};
+  push @values, defined $options->{delayed} ? ($options->{delayed} ? 1 : 0) : undef;
 
   my $db   = $self->pg->db;
   my $jobs = $db->query(
@@ -117,7 +119,7 @@ sub list_jobs {
         EXTRACT(EPOCH FROM expires) AS expires, EXTRACT(EPOCH FROM finished) AS finished, lax, notes, parents, priority,
         queue, result, EXTRACT(EPOCH FROM retried) AS retried, retries, EXTRACT(EPOCH FROM started) AS started, state,
         task, EXTRACT(EPOCH FROM now()) AS time, worker
-      FROM minion_jobs AS j WHERE } . $where . q{ ORDER BY id DESC LIMIT $7 OFFSET $8}, @values, $limit, $offset
+      FROM minion_jobs AS j WHERE } . $where . q{ ORDER BY id DESC LIMIT $8 OFFSET $9}, @values, $limit, $offset
   )->expand->hashes->to_array;
   my $total = $db->query("SELECT COUNT(*) FROM minion_jobs AS j WHERE $where", @values)->array->[0];
 
@@ -660,6 +662,13 @@ These options are currently available:
   before => 23
 
 List only jobs before this id.
+
+=item delayed
+
+  delayed => 1
+
+List only jobs that are delayed if the value is true, or only jobs that are not delayed if the value is false. A job
+is delayed if the time it was delayed to is still in the future.
 
 =item ids
 
